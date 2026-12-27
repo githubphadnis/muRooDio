@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="muRooDio diya mark">
+  <defs>
+    <radialGradient id="fv-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#f4b55c" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#f4b55c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="fv-flame" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6cd75"/>
+      <stop offset=".5" stop-color="#e2993c"/>
+      <stop offset="1" stop-color="#c56c22"/>
+    </linearGradient>
+    <linearGradient id="fv-bowl" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c9602b"/>
+      <stop offset=".55" stop-color="#a5451c"/>
+      <stop offset="1" stop-color="#7e2a0e"/>
+    </linearGradient>
+    <linearGradient id="fv-rim" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#b27a3d"/>
+      <stop offset=".5" stop-color="#f2cd8c"/>
+      <stop offset="1" stop-color="#b27a3d"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#fbf6ec"/>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="12.5" fill="none" stroke="#dbc7ab" stroke-width="1.5"/>
+  <circle cx="32" cy="22" r="22" fill="url(#fv-glow)"/>
+  <path d="M32 4.5C34.4 10.2 41.4 14.4 41.4 22.4C41.4 27.9 37.3 32 32 32C26.7 32 22.6 27.9 22.6 22.4C22.6 14.4 29.6 10.2 32 4.5Z" fill="url(#fv-flame)"/>
+  <path d="M32 13.4C33.9 16.8 36.6 19 36.6 22.8C36.6 25.8 34.6 28.1 32 28.1C29.4 28.1 27.4 25.8 27.4 22.8C27.4 19 30.1 16.8 32 13.4Z" fill="#fbe4a8"/>
+  <path d="M32 18.8C33 20.6 34.2 21.8 34.2 23.6C34.2 25 33.2 26.1 32 26.1C30.8 26.1 29.8 25 29.8 23.6C29.8 21.8 31 20.6 32 18.8Z" fill="#fff3cf" opacity=".9"/>
+  <path d="M32 32V36" stroke="#4a2a15" stroke-width="1.7" stroke-linecap="round"/>
+  <path d="M8.5 38C10.8 46.5 19.6 52 32 52C44.4 52 53.2 46.5 55.5 38Z" fill="url(#fv-bowl)"/>
+  <path d="M12.5 40.6C16.6 45.4 23.8 48.3 32 48.3C40.2 48.3 47.4 45.4 51.5 40.6" fill="none" stroke="#f3c98b" stroke-width="1.2" stroke-linecap="round" opacity=".55"/>
+  <path d="M25.5 52H38.5L36.6 55.6H27.4Z" fill="#8a3413"/>
+  <path d="M6.5 38H57.5" stroke="url(#fv-rim)" stroke-width="2.8" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "flags": {
+    "ingest.enabled": {
+      "description": "Gated YouTube ingest UI, API, and background job endpoints",
+      "default": true,
+      "rules": [
+        { "when": { "plan": ["disabled"] }, "enabled": false }
+      ]
+    },
+    "radio.enabled": {
+      "description": "Internet radio planner UI/API and playout generation",
+      "default": true,
+      "rules": [
+        { "when": { "plan": ["disabled"] }, "enabled": false }
+      ]
+    },
+    "radio.live_dj": {
+      "description": "Live DJ Harbor input in generated Liquidsoap script/UI (B.U.T.T / Icecast source)",
+      "default": true,
+      "rules": [
+        { "when": { "plan": ["disabled"] }, "enabled": false }
+      ]
+    },
+    "radio.jingles": {
+      "description": "Jingles/ads insertion in automated radio playout",
+      "default": true,
+      "rules": [
+        { "when": { "plan": ["disabled"] }, "enabled": false }
+      ]
+    }
+  }
+}

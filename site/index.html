@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>muRooDio — self-hosted multiroom audio and internet radio</title>
+  <meta name="description" content="muRooDio is a self-hosted multiroom audio and internet radio stack: Snapcast, AirPlay, Spotify Connect, Navidrome, Icecast, Liquidsoap, jingles, live DJ, gated ingest and feature flags.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <svg class="svg-sprite" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
+    <defs>
+      <radialGradient id="diya-glow" cx="50%" cy="50%" r="50%">
+        <stop offset="0" stop-color="#f4b55c" stop-opacity=".6"/>
+        <stop offset=".55" stop-color="#f4b55c" stop-opacity=".2"/>
+        <stop offset="1" stop-color="#f4b55c" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="diya-flame-grad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#f6cd75"/>
+        <stop offset=".5" stop-color="#e2993c"/>
+        <stop offset="1" stop-color="#c56c22"/>
+      </linearGradient>
+      <linearGradient id="diya-bowl-grad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#c9602b"/>
+        <stop offset=".55" stop-color="#a5451c"/>
+        <stop offset="1" stop-color="#7e2a0e"/>
+      </linearGradient>
+      <linearGradient id="diya-rim-grad" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#b27a3d"/>
+        <stop offset=".5" stop-color="#f2cd8c"/>
+        <stop offset="1" stop-color="#b27a3d"/>
+      </linearGradient>
+      <linearGradient id="medallion-band" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#ca6b39"/>
+        <stop offset=".5" stop-color="#b4532a"/>
+        <stop offset="1" stop-color="#9a401d"/>
+      </linearGradient>
+      <linearGradient id="medallion-leaf" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#e0a06b"/>
+        <stop offset="1" stop-color="#b4552c"/>
+      </linearGradient>
+      <linearGradient id="medallion-wave" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#d3925a"/>
+        <stop offset="1" stop-color="#a35228"/>
+      </linearGradient>
+      <radialGradient id="medallion-glow" cx="50%" cy="50%" r="50%">
+        <stop offset="0" stop-color="#f7d9a6" stop-opacity=".34"/>
+        <stop offset=".6" stop-color="#f7d9a6" stop-opacity=".1"/>
+        <stop offset="1" stop-color="#f7d9a6" stop-opacity="0"/>
+      </radialGradient>
+
+      <symbol id="diya-mark" viewBox="0 0 64 64">
+        <circle cx="32" cy="22" r="22" fill="url(#diya-glow)"/>
+        <path d="M32 4.5C34.4 10.2 41.4 14.4 41.4 22.4C41.4 27.9 37.3 32 32 32C26.7 32 22.6 27.9 22.6 22.4C22.6 14.4 29.6 10.2 32 4.5Z" fill="url(#diya-flame-grad)"/>
+        <path d="M32 13.4C33.9 16.8 36.6 19 36.6 22.8C36.6 25.8 34.6 28.1 32 28.1C29.4 28.1 27.4 25.8 27.4 22.8C27.4 19 30.1 16.8 32 13.4Z" fill="#fbe4a8"/>
+        <path d="M32 18.8C33 20.6 34.2 21.8 34.2 23.6C34.2 25 33.2 26.1 32 26.1C30.8 26.1 29.8 25 29.8 23.6C29.8 21.8 31 20.6 32 18.8Z" fill="#fff3cf" opacity=".9"/>
+        <path d="M32 32V36" stroke="#4a2a15" stroke-width="1.7" stroke-linecap="round"/>
+        <path d="M8.5 38C10.8 46.5 19.6 52 32 52C44.4 52 53.2 46.5 55.5 38Z" fill="url(#diya-bowl-grad)"/>
+        <path d="M12.5 40.6C16.6 45.4 23.8 48.3 32 48.3C40.2 48.3 47.4 45.4 51.5 40.6" fill="none" stroke="#f3c98b" stroke-width="1.2" stroke-linecap="round" opacity=".55"/>
+        <path d="M25.5 52H38.5L36.6 55.6H27.4Z" fill="#8a3413"/>
+        <path d="M6.5 38H57.5" stroke="url(#diya-rim-grad)" stroke-width="2.8" stroke-linecap="round"/>
+      </symbol>
+
+      <symbol id="corner-scroll" viewBox="0 0 96 96">
+        <g fill="none" stroke="currentColor" stroke-linecap="round">
+          <path d="M10 80C13 58 23 37 43 22C55 13.4 71 10.6 84 16.6C90 19.6 91 27.4 86.4 32.4C82 37.2 74.6 35.6 73.2 30C72.2 26 75 22.8 78.8 24" stroke-width="1.4"/>
+          <path d="M20 80C23 64 32 50 47 41C57 35 68 35 74 40C78 43.6 77 49.6 72.4 50.4C68.8 51 66 48 67.4 44.6" stroke-width="1.15"/>
+          <path d="M30 78C32 68 38 60 47 55" stroke-width="1" opacity=".85"/>
+        </g>
+        <g fill="currentColor" opacity=".85">
+          <path d="M31 31C37 23.6 46 21 52.6 24.2C46.6 31.4 37.6 34.4 31 31Z"/>
+          <path d="M37.6 56.6C42.6 49.4 50.6 46.4 56.6 49.4C50.8 56.4 43.8 59.4 37.6 56.6Z"/>
+          <path d="M12.6 58.6C18.6 52.4 26.6 51.4 31.6 54.2C25.8 60.4 18.8 62.4 12.6 58.6Z"/>
+          <circle cx="62" cy="42.6" r="1.6"/>
+          <circle cx="24" cy="42.6" r="1.5"/>
+          <circle cx="52" cy="68" r="1.5"/>
+          <path d="M82.6 41.6L86 47.2L82.6 52.8L79.2 47.2Z" opacity=".9"/>
+        </g>
+      </symbol>
+
+      <g id="medallion-petal">
+        <path d="M182 80C181.4 58 188.6 42 200 42C211.4 42 218.6 58 218 80C208.6 83.6 191.4 83.6 182 80Z" style="fill: var(--art-petal); stroke: var(--gold); stroke-width: 1.1"/>
+        <path d="M200 50C207.4 57.6 208.6 68.2 200 75.6C191.4 68.2 192.6 57.6 200 50Z" fill="url(#medallion-leaf)" stroke="#8f4a24" stroke-width=".8"/>
+        <path d="M200 54.5V71.5" fill="none" stroke="#f8e5c4" stroke-width=".9" stroke-linecap="round" opacity=".7"/>
+      </g>
+
+      <g id="medallion-gem">
+        <path d="M200 55.5L203.4 61.5L200 67.5L196.6 61.5Z" style="fill: var(--gold); stroke: var(--copper-deep); stroke-width: .5"/>
+        <circle cx="200" cy="47" r="1.5" style="fill: var(--copper)"/>
+        <circle cx="200" cy="76" r="1.5" style="fill: var(--copper)"/>
+      </g>
+    </defs>
+  </svg>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="index.html" aria-label="muRooDio home">
+        <img class="brand-mark" src="assets/diya.svg" alt="" width="36" height="36">
+        <span class="brand-word">muRooDio</span>
+      </a>
+      <nav class="site-nav" aria-label="Site">
+        <a href="index.html" aria-current="page">Home</a>
+        <a href="guide.html">Operator guide</a>
+        <a href="tech.html">Tech notes</a>
+        <a href="credits.html">Credits</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="page">
+    <section class="hero" aria-labelledby="hero-heading">
+      <div class="hero-copy">
+        <p class="kicker"><span class="diamond" aria-hidden="true"></span>Self-hosted · product, not a station</p>
+        <h1 id="hero-heading">muRooDio</h1>
+        <p class="lede">A self-hosted stack for <strong>multiroom audio</strong> and <strong>internet radio</strong>:
+          synchronized playback to rooms with Snapcast, AirPlay and Spotify Connect, a Navidrome music
+          library, and a radio station you run yourself with automated playout, jingles, a live DJ input
+          and a browser broadcaster.</p>
+        <p class="lede">muRooDio is a product, not a radio station and not a hosted service. It ships no music;
+          each operator maps their own library, names their own station and owns the branding.</p>
+        <ul class="role-strip" aria-label="Roles">
+          <li>Listener</li>
+          <li>Operator</li>
+          <li>Broadcaster</li>
+        </ul>
+        <div class="actions">
+          <a class="btn btn-primary" href="guide.html#quick-start">Read the operator guide</a>
+          <a class="btn btn-secondary" href="tech.html">Technical notes</a>
+        </div>
+      </div>
+
+      <div class="hero-visual">
+        <div class="player-card" role="group" aria-label="Illustrative preview of the muRooDio listener page">
+          <div class="player-art">
+            <div class="art-frame">
+              <svg class="corner-vine corner-tl" viewBox="0 0 96 96" aria-hidden="true" focusable="false"><use href="#corner-scroll"/></svg>
+              <svg class="corner-vine corner-tr" viewBox="0 0 96 96" aria-hidden="true" focusable="false"><use href="#corner-scroll"/></svg>
+              <svg class="corner-vine corner-br" viewBox="0 0 96 96" aria-hidden="true" focusable="false"><use href="#corner-scroll"/></svg>
+              <svg class="corner-vine corner-bl" viewBox="0 0 96 96" aria-hidden="true" focusable="false"><use href="#corner-scroll"/></svg>
+
+              <div class="art-ring">
+                <svg class="mandala" viewBox="0 0 400 400" fill="none" aria-hidden="true" focusable="false">
+                  <circle cx="200" cy="200" r="195" class="m-ring-outer"/>
+                  <circle cx="200" cy="200" r="188" class="m-beads-outer"/>
+                  <circle cx="200" cy="200" r="181" class="m-hair"/>
+                  <circle cx="200" cy="200" r="170.5" class="m-band"/>
+                  <circle cx="200" cy="200" r="175" class="m-beads-band"/>
+                  <circle cx="200" cy="200" r="166" class="m-beads-band"/>
+                  <circle cx="200" cy="200" r="178.5" class="m-hair-strong"/>
+                  <circle cx="200" cy="200" r="162.5" class="m-hair-strong"/>
+
+                  <g>
+                    <use href="#medallion-petal" transform="rotate(0 200 200)"/>
+                    <use href="#medallion-petal" transform="rotate(22.5 200 200)"/>
+                    <use href="#medallion-petal" transform="rotate(45 200 200)"/>
+                    <use href="#medallion-petal" transform="rotate(67.5 200 200)"/>
+                    <use href="#medallion-petal" transform="rotate(90 200 200)"/>
+                    <use href="#medallion-petal" transform="rotate(112.5 200 200)"/>
+                    <use href="#medallion-petal" transform="rotate(135 200 200)"/>
+                    <use href="#medallion-petal" transform="rotate(157.5 200 200)"/>
+                    <use href="#medallion-petal" transform="rotate(180 200 200)"/>
+                    <use href="#medallion-petal" transform="rotate(202.5 200 200)"/>
+                    <use href="#medallion-petal" transform="rotate(225 200 200)"/>
+                    <use href="#medallion-petal" transform="rotate(247.5 200 200)"/>
+                    <use href="#medallion-petal" transform="rotate(270 200 200)"/>
+                    <use href="#medallion-petal" transform="rotate(292.5 200 200)"/>
+                    <use href="#medallion-petal" transform="rotate(315 200 200)"/>
+                    <use href="#medallion-petal" transform="rotate(337.5 200 200)"/>
+                  </g>
+                  <g>
+                    <use href="#medallion-gem" transform="rotate(11.25 200 200)"/>
+                    <use href="#medallion-gem" transform="rotate(33.75 200 200)"/>
+                    <use href="#medallion-gem" transform="rotate(56.25 200 200)"/>
+                    <use href="#medallion-gem" transform="rotate(78.75 200 200)"/>
+                    <use href="#medallion-gem" transform="rotate(101.25 200 200)"/>
+                    <use href="#medallion-gem" transform="rotate(123.75 200 200)"/>
+                    <use href="#medallion-gem" transform="rotate(146.25 200 200)"/>
+                    <use href="#medallion-gem" transform="rotate(168.75 200 200)"/>
+                    <use href="#medallion-gem" transform="rotate(191.25 200 200)"/>
+                    <use href="#medallion-gem" transform="rotate(213.75 200 200)"/>
+                    <use href="#medallion-gem" transform="rotate(236.25 200 200)"/>
+                    <use href="#medallion-gem" transform="rotate(258.75 200 200)"/>
+                    <use href="#medallion-gem" transform="rotate(281.25 200 200)"/>
+                    <use href="#medallion-gem" transform="rotate(303.75 200 200)"/>
+                    <use href="#medallion-gem" transform="rotate(326.25 200 200)"/>
+                    <use href="#medallion-gem" transform="rotate(348.75 200 200)"/>
+                  </g>
+
+                  <circle cx="200" cy="200" r="116" class="m-beads-inner"/>
+                  <circle cx="200" cy="200" r="110" class="m-hair-strong"/>
+                  <circle cx="200" cy="200" r="106.5" class="m-hair"/>
+                  <circle cx="200" cy="200" r="104" class="m-field"/>
+                  <circle cx="200" cy="200" r="104" fill="url(#medallion-glow)"/>
+
+                  <path d="M200 108L203.8 115L200 122L196.2 115Z" class="m-field-gem"/>
+                  <circle cx="188" cy="115" r="1.5" class="m-dot"/>
+                  <circle cx="212" cy="115" r="1.5" class="m-dot"/>
+                  <path d="M200 278L203.8 285L200 292L196.2 285Z" class="m-field-gem"/>
+                  <circle cx="188" cy="285" r="1.5" class="m-dot"/>
+                  <circle cx="212" cy="285" r="1.5" class="m-dot"/>
+
+                  <g class="medallion-wave">
+                    <rect x="119.9" y="186" width="4.2" height="28" rx="2.1"/>
+                    <rect x="113.1" y="178" width="4.2" height="44" rx="2.1"/>
+                    <rect x="106.3" y="183" width="4.2" height="34" rx="2.1"/>
+                    <rect x="99.5" y="191" width="4.2" height="18" rx="2.1"/>
+                    <rect x="276.5" y="186" width="4.2" height="28" rx="2.1"/>
+                    <rect x="283.3" y="178" width="4.2" height="44" rx="2.1"/>
+                    <rect x="290.1" y="183" width="4.2" height="34" rx="2.1"/>
+                    <rect x="296.9" y="191" width="4.2" height="18" rx="2.1"/>
+                  </g>
+                </svg>
+
+                <span class="diya-badge" aria-hidden="true">
+                  <svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#diya-mark"/></svg>
+                </span>
+
+                <span class="play-disc" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path d="M9 5.1V18.9L19.8 12 9 5.1Z" fill="currentColor"/>
+                  </svg>
+                </span>
+              </div>
+
+              <p class="art-caption">Tap to play live stream</p>
+            </div>
+          </div>
+
+          <div class="player-panel">
+            <div class="player-top">
+              <span class="live-chip is-preview">PREVIEW</span>
+              <div class="now-meta">
+                <h2>Your station name</h2>
+                <p class="now-subtitle">Set with RADIO_STATION_NAME</p>
+              </div>
+            </div>
+
+            <div class="waveform" aria-hidden="true">
+              <span style="--h:18%"></span><span style="--h:36%"></span><span style="--h:22%"></span><span style="--h:48%"></span>
+              <span style="--h:72%"></span><span style="--h:44%"></span><span style="--h:26%"></span><span style="--h:38%"></span>
+              <span style="--h:62%"></span><span style="--h:90%"></span><span style="--h:54%"></span><span style="--h:30%"></span>
+              <span style="--h:22%"></span><span style="--h:42%"></span><span style="--h:68%"></span><span style="--h:84%"></span>
+              <span style="--h:52%"></span><span style="--h:32%"></span><span style="--h:24%"></span><span style="--h:46%"></span>
+              <span style="--h:76%"></span><span style="--h:58%"></span><span style="--h:36%"></span><span style="--h:22%"></span>
+            </div>
+
+            <ol class="queue-preview" aria-label="Sample queue from the generated playout">
+              <li><span class="queue-idx">01</span><span class="queue-kind">Track</span><span class="queue-title">From your library roots</span></li>
+              <li><span class="queue-idx">02</span><span class="queue-kind">Track</span><span class="queue-title">From your library roots</span></li>
+              <li><span class="queue-idx">03</span><span class="queue-kind is-jingle">Jingle</span><span class="queue-title">From /music/jingles</span></li>
+              <li><span class="queue-idx">04</span><span class="queue-kind">Track</span><span class="queue-title">From your library roots</span></li>
+            </ol>
+          </div>
+        </div>
+        <p class="preview-note">Illustrative preview of the listener page. Station name, tracks and
+          status are operator-supplied; sample rows are labels, not live data.</p>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="what-heading">
+      <div class="section-head">
+        <h2 id="what-heading">A product you deploy, not a station you join</h2>
+        <p>muRooDio is the software. Whoever runs it becomes the station: they pick the name and
+          description, map the library, set the secrets and choose which features are on. A
+          devotional deployment is just one possible use; any operator can run a station with its
+          own identity.</p>
+      </div>
+      <div class="roles">
+        <div class="role-card">
+          <p class="role-tag">It is</p>
+          <h3>Multiroom audio + radio stack</h3>
+          <p>Snapcast sync, AirPlay, Spotify Connect, Navidrome library, Icecast stream, Liquidsoap
+            automation with jingles and live input, browser broadcaster, gated ingest, feature flags.</p>
+        </div>
+        <div class="role-card">
+          <p class="role-tag">It is not</p>
+          <h3>A hosted service or a music bundle</h3>
+          <p>No account, no cloud, no bundled audio. You supply the host and the music you own or
+            are legally allowed to use.</p>
+        </div>
+        <div class="role-card">
+          <p class="role-tag">It is not</p>
+          <h3>A DRM or copyright workaround</h3>
+          <p>Ingest requires an ownership / personal-use confirmation in the UI and API, and scrub
+            only sanitizes filenames — it never strips copyright or bypasses DRM.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="cap-heading">
+      <div class="section-head">
+        <h2 id="cap-heading">Capabilities</h2>
+        <p>Everything below ships in the repository and runs as containers on your own hardware.</p>
+      </div>
+      <div class="feature-grid">
+        <article class="feature">
+          <h3>Multiroom sync</h3>
+          <p>Snapcast server with Snapweb at <code>:1780</code>; Snapclient devices join on the LAN and
+            play synchronized audio.</p>
+        </article>
+        <article class="feature">
+          <h3>AirPlay + Spotify Connect</h3>
+          <p>shairport-sync and librespot run as Snapcast meta-sources. Needs host networking on a
+            Linux Docker host; Spotify Connect requires Spotify Premium.</p>
+        </article>
+        <article class="feature">
+          <h3>Music library</h3>
+          <p>Navidrome reads the shared <code>/music</code> bind mount and serves its own web UI and
+            API on port 4533.</p>
+        </article>
+        <article class="feature">
+          <h3>Automated internet radio</h3>
+          <p>A FastAPI radio service scans your roots, builds a deterministic playout and writes
+            <code>playlist.m3u</code> + <code>liquidsoap.liq</code>; Liquidsoap streams MP3 to Icecast.</p>
+        </article>
+        <article class="feature">
+          <h3>Jingles and ads</h3>
+          <p>Drop audio or video in <code>/music/jingles</code> (optionally ordered by a local
+            <code>playlist.m3u</code>); one plays after every N tracks.</p>
+        </article>
+        <article class="feature">
+          <h3>Live DJ</h3>
+          <p>Go live from the browser at <code>/broadcast</code> with a password, or connect any
+            Icecast source client to the Liquidsoap Harbor port. Live overrides automation; automation
+            resumes when you stop.</p>
+        </article>
+        <article class="feature">
+          <h3>Listener page and API</h3>
+          <p>A warm paper-and-medallion player with play/pause, live status, now-playing and a queue
+            preview, backed by plain JSON endpoints.</p>
+        </article>
+        <article class="feature">
+          <h3>Gated channel ingest</h3>
+          <p>Paste a channel URL, handle or ID, confirm ownership or personal-use rights, and an
+            operator UI/API runs yt-dlp to MP3 with ffmpeg loudnorm and filename scrub.</p>
+        </article>
+        <article class="feature">
+          <h3>Rule-based feature flags</h3>
+          <p><code>config/features.json</code> plus <code>MUROODIO_PLAN</code> and
+            <code>MUROODIO_USER</code> context, with last-match-wins rules, fail-closed config and a
+            plan kill switch.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="roles-heading">
+      <div class="section-head">
+        <h2 id="roles-heading">Who does what</h2>
+        <p>Three roles share the deployment. The operator owns the host, the secrets, the music
+          rights and the backups.</p>
+      </div>
+      <div class="roles">
+        <div class="role-card">
+          <p class="role-tag">Listener</p>
+          <h3>Listens on any device</h3>
+          <p>Opens the station page or stream URL on phone or desktop; joins rooms through Snapweb,
+            AirPlay or Spotify Connect; uses Navidrome for on-demand library browsing.</p>
+        </div>
+        <div class="role-card">
+          <p class="role-tag">Operator</p>
+          <h3>Runs the deployment</h3>
+          <p>Provides the container host, storage and music rights; sets environment variables and
+            secrets; configures reverse proxy/TLS and DNS if publishing; owns backups; edits feature
+            flags and branding in the repo/images.</p>
+        </div>
+        <div class="role-card">
+          <p class="role-tag">Broadcaster</p>
+          <h3>Goes live</h3>
+          <p>Uses <code>/broadcast</code> with the live password and a microphone, or an Icecast
+            source client on the Harbor port. Keeps the browser page open and screen awake while live.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="start-heading">
+      <div class="section-head">
+        <h2 id="start-heading">Quick start pointer</h2>
+        <p>Bring up the stack with Docker Compose on any Linux container host: clone the repo, copy
+          <code>.env.example</code> to <code>.env</code>, replace every placeholder and deployment-specific
+          default, create your data directories, then <code>docker compose up -d --build</code>. The
+          guide walks through storage, Navidrome, jingles, ingest, live broadcast, the full settings
+          reference and troubleshooting.</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="guide.html#quick-start">Operator guide: quick start</a>
+          <a class="btn btn-secondary" href="guide.html#settings">Settings reference</a>
+          <a class="btn btn-secondary" href="credits.html">Credits and license</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <a class="footer-brand" href="index.html">
+        <img src="assets/diya.svg" alt="" width="22" height="22">
+        <span>muRooDio</span>
+      </a>
+      <span>Self-hosted multiroom audio and internet radio · MIT License © muRooDio contributors</span>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="guide.html">Guide</a>
+        <a href="tech.html">Tech notes</a>
+        <a href="credits.html">Credits</a>
+        <a href="https://github.com/githubphadnis/muRooDio/issues">Feedback</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

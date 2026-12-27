@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#fbf6ec" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#17120d" media="(prefers-color-scheme: dark)" />
+  <title>Go Live — {{ station_name }}</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v={{ asset_v }}" />
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v={{ asset_v }}" />
+  <link rel="stylesheet" href="/static/style.css?v={{ asset_v }}" />
+  <link rel="stylesheet" href="/static/broadcast.css?v={{ asset_v }}" />
+  <script src="/static/broadcast.js?v={{ asset_v }}" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#broadcast-main">Skip to broadcaster</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/" aria-label="{{ station_name }} home">
+        <svg class="brand-mark" width="38" height="38" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+          <defs>
+            <radialGradient id="b-diya-glow" cx="50%" cy="50%" r="50%">
+              <stop offset="0" stop-color="#f4b55c" stop-opacity=".55" />
+              <stop offset="1" stop-color="#f4b55c" stop-opacity="0" />
+            </radialGradient>
+            <linearGradient id="b-diya-flame" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#f6cd75" />
+              <stop offset=".5" stop-color="#e2993c" />
+              <stop offset="1" stop-color="#c56c22" />
+            </linearGradient>
+            <linearGradient id="b-diya-bowl" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#c9602b" />
+              <stop offset=".55" stop-color="#a5451c" />
+              <stop offset="1" stop-color="#7e2a0e" />
+            </linearGradient>
+            <linearGradient id="b-diya-rim" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#b27a3d" />
+              <stop offset=".5" stop-color="#f2cd8c" />
+              <stop offset="1" stop-color="#b27a3d" />
+            </linearGradient>
+          </defs>
+          <circle cx="32" cy="22" r="22" fill="url(#b-diya-glow)" />
+          <path d="M32 4.5C34.4 10.2 41.4 14.4 41.4 22.4C41.4 27.9 37.3 32 32 32C26.7 32 22.6 27.9 22.6 22.4C22.6 14.4 29.6 10.2 32 4.5Z" fill="url(#b-diya-flame)" />
+          <path d="M32 13.4C33.9 16.8 36.6 19 36.6 22.8C36.6 25.8 34.6 28.1 32 28.1C29.4 28.1 27.4 25.8 27.4 22.8C27.4 19 30.1 16.8 32 13.4Z" fill="#fbe4a8" />
+          <path d="M32 32V36" stroke="#4a2a15" stroke-width="1.7" stroke-linecap="round" />
+          <path d="M8.5 38C10.8 46.5 19.6 52 32 52C44.4 52 53.2 46.5 55.5 38Z" fill="url(#b-diya-bowl)" />
+          <path d="M12.5 40.6C16.6 45.4 23.8 48.3 32 48.3C40.2 48.3 47.4 45.4 51.5 40.6" fill="none" stroke="#f3c98b" stroke-width="1.2" stroke-linecap="round" opacity=".55" />
+          <path d="M6.5 38H57.5" stroke="url(#b-diya-rim)" stroke-width="2.8" stroke-linecap="round" />
+        </svg>
+        <span class="brand-text" aria-hidden="true"><span class="brand-name">{{ station_name }}</span> <small>Live broadcaster</small></span>
+      </a>
+      <span class="status-pill status-offline" id="broadcast-pill" role="status" aria-atomic="true">
+        <span class="dot" aria-hidden="true"></span>
+        <span id="broadcast-pill-text">Off air</span>
+      </span>
+    </div>
+  </header>
+
+  <main id="broadcast-main" class="site-main broadcast-main">
+    <header class="hero-copy desk-intro">
+      <p class="eyebrow"><span class="diamond" aria-hidden="true"></span>Live broadcast desk</p>
+      <h1 id="broadcast-heading">Go live on {{ station_name }}</h1>
+      <p class="lede">Broadcast your microphone from this phone or browser. Live audio overrides automation; when you stop, scheduled programming resumes on the same stream.</p>
+    </header>
+
+    <div class="desk-grid">
+      <section class="lamp-hero" aria-label="On-air lamp">
+        <div class="lamp-stage is-offline" id="on-air-lamp">
+          <svg class="on-air-lamp" viewBox="0 0 400 400" aria-hidden="true" focusable="false">
+            <defs>
+              <radialGradient id="lamp-aura-grad" cx="50%" cy="46%" r="52%">
+                <stop offset="0" stop-color="#f7c877" stop-opacity=".78" />
+                <stop offset=".55" stop-color="#f0a94a" stop-opacity=".3" />
+                <stop offset="1" stop-color="#f0a94a" stop-opacity="0" />
+              </radialGradient>
+              <radialGradient id="lamp-field-glow" cx="50%" cy="46%" r="52%">
+                <stop offset="0" stop-color="#f7d9a6" stop-opacity=".45" />
+                <stop offset="1" stop-color="#f7d9a6" stop-opacity="0" />
+              </radialGradient>
+              <linearGradient id="lamp-band-grad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#ca6b39" />
+                <stop offset=".5" stop-color="#b4532a" />
+                <stop offset="1" stop-color="#9a401d" />
+              </linearGradient>
+              <linearGradient id="lamp-flame-grad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#f6cd75" />
+                <stop offset=".5" stop-color="#e2993c" />
+                <stop offset="1" stop-color="#c56c22" />
+              </linearGradient>
+              <linearGradient id="lamp-bowl-grad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#d06a31" />
+                <stop offset=".55" stop-color="#a5451c" />
+                <stop offset="1" stop-color="#7e2a0e" />
+              </linearGradient>
+              <linearGradient id="lamp-rim-grad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stop-color="#b27a3d" />
+                <stop offset=".5" stop-color="#f2cd8c" />
+                <stop offset="1" stop-color="#b27a3d" />
+              </linearGradient>
+            </defs>
+
+            <circle class="lamp-aura" cx="200" cy="200" r="198" fill="url(#lamp-aura-grad)" />
+
+            <g class="lamp-rings">
+              <circle class="l-ring-outer" cx="200" cy="200" r="194" />
+              <circle class="l-beads-outer" cx="200" cy="200" r="186" />
+              <circle class="l-hair-strong" cx="200" cy="200" r="179" />
+              <g class="lamp-rays">
+                <circle class="l-ray-ring" cx="200" cy="200" r="165" pathLength="360" />
+              </g>
+              <circle class="l-hair-strong" cx="200" cy="200" r="151" />
+              <circle class="l-band" cx="200" cy="200" r="144" />
+              <circle class="l-beads-band" cx="200" cy="200" r="144" />
+              <circle class="l-hair" cx="200" cy="200" r="134" />
+              <circle class="l-field" cx="200" cy="200" r="130" />
+              <circle cx="200" cy="200" r="130" fill="url(#lamp-field-glow)" />
+
+              <path class="l-gem" d="M200 68L203.6 74.5L200 81L196.4 74.5Z" />
+              <path class="l-gem" d="M200 319L203.6 325.5L200 332L196.4 325.5Z" />
+              <path class="l-gem" d="M68 200L74.5 196.4L81 200L74.5 203.6Z" />
+              <path class="l-gem" d="M319 200L325.5 196.4L332 200L325.5 203.6Z" />
+              <circle class="l-dot" cx="185" cy="75" r="1.8" />
+              <circle class="l-dot" cx="215" cy="75" r="1.8" />
+              <circle class="l-dot" cx="185" cy="325" r="1.8" />
+              <circle class="l-dot" cx="215" cy="325" r="1.8" />
+            </g>
+
+            <g class="lamp-bowl">
+              <ellipse cx="200" cy="306" rx="88" ry="9" fill="#8a3413" opacity=".16" />
+              <path d="M180 304H220L214 316H186Z" fill="#8a3413" />
+              <path d="M104 256C108 288 148 306 200 306C252 306 292 288 296 256Z" fill="url(#lamp-bowl-grad)" />
+              <path d="M122 265C138 283 166 293 200 293C234 293 262 283 278 265" fill="none" stroke="#f3c98b" stroke-width="1.5" stroke-linecap="round" opacity=".55" />
+              <path d="M135 276C147 286 162 292 180 295" fill="none" stroke="#f6d7a4" stroke-width="1.3" stroke-linecap="round" opacity=".5" />
+              <path d="M100 256H300" stroke="url(#lamp-rim-grad)" stroke-width="7" stroke-linecap="round" />
+            </g>
+
+            <g class="lamp-flame-group">
+              <path d="M200 112C208 142 232 158 232 196C232 222 218 240 200 240C182 240 168 222 168 196C168 158 192 142 200 112Z" fill="url(#lamp-flame-grad)" />
+              <path d="M200 148C211 168 222 180 222 200C222 216 212 228 200 228C188 228 178 216 178 200C178 180 189 168 200 148Z" fill="#fbe4a8" />
+              <path d="M200 178C205 188 210 194 210 204C210 212 206 218 200 218C194 218 190 212 190 204C190 194 195 188 200 178Z" fill="#fff3cf" opacity=".92" />
+              <path d="M200 240V252" stroke="#4a2a15" stroke-width="3" stroke-linecap="round" />
+              <circle cx="200" cy="252" r="3.4" fill="#4a2a15" />
+            </g>
+          </svg>
+        </div>
+        <div class="lamp-plate">
+          <span class="status-pill status-offline" id="broadcast-state-pill">
+            <span class="dot" aria-hidden="true"></span>
+            <span id="broadcast-state-text">Off air</span>
+          </span>
+          <p class="lamp-caption">Lamp glows while you are on air</p>
+        </div>
+      </section>
+
+      <section class="panel broadcast-panel" aria-labelledby="broadcast-form-heading">
+        <h2 id="broadcast-form-heading">Start a live broadcast</h2>
+        <form id="broadcast-form" class="broadcast-form" novalidate>
+          <div class="field">
+            <label for="live-password">Live access password</label>
+            <input id="live-password" name="password" type="password" autocomplete="current-password" required />
+            <p class="panel-note">Enter the <code>RADIO_LIVE_PASSWORD</code> configured by your deployment operator. It is sent only to this station when you go live.</p>
+          </div>
+          <div class="broadcast-actions">
+            <button id="start-broadcast" class="btn btn-primary btn-live" type="submit">Go live</button>
+            <button id="stop-broadcast" class="btn btn-stop" type="button" disabled>Stop broadcast</button>
+          </div>
+        </form>
+
+        <p id="broadcast-status" class="player-status broadcast-status-text" role="status" aria-live="polite">Ready when you are.</p>
+
+        <div class="meter-block">
+          <div class="meter-head">
+            <span class="meter-label" aria-hidden="true">Microphone level</span>
+          </div>
+          <div class="level-meter" id="level-meter" role="meter" aria-label="Microphone level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <span id="level-fill"></span>
+          </div>
+        </div>
+
+        <p id="broadcast-error" class="alert alert-error" role="alert" hidden></p>
+
+        <div class="broadcast-notes">
+          <p class="panel-note">While live, keep this page in the foreground and the screen awake. Listeners hear you at <a href="{{ stream_url or '/' }}">{{ stream_url or 'the radio stream' }}</a>. Audio is sent at MP3 128 kbps stereo.</p>
+          <p class="panel-note">Live audio overrides automation; scheduled programming resumes when you stop.</p>
+        </div>
+
+        <nav class="desk-links" aria-label="Radio links">
+          <a href="/">Back to radio</a>
+          <a href="/health/ready">Station health</a>
+        </nav>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <span class="footer-brand"><span class="diamond" aria-hidden="true"></span>{{ station_name }}</span>
+    <span class="footer-links">
+      <a href="/">Radio home</a>
+      <a href="/health/ready">Station health</a>
+    </span>
+  </footer>
+</body>
+</html>

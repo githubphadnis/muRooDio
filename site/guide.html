@@ -1,0 +1,801 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Operator guide — muRooDio</title>
+  <meta name="description" content="muRooDio operator guide: prerequisites, Docker Compose deploy, storage and music, Navidrome, jingles, gated ingest, playout scanning, live DJ broadcast, full settings reference, branding, feature flags, security, backups, limitations and troubleshooting.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="index.html" aria-label="muRooDio home">
+        <img class="brand-mark" src="assets/diya.svg" alt="" width="36" height="36">
+        <span class="brand-word">muRooDio</span>
+      </a>
+      <nav class="site-nav" aria-label="Site">
+        <a href="index.html">Home</a>
+        <a href="guide.html" aria-current="page">Operator guide</a>
+        <a href="tech.html">Tech notes</a>
+        <a href="credits.html">Credits</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="page">
+    <div class="page-head">
+      <p class="kicker"><span class="diamond" aria-hidden="true"></span>Operator how-to</p>
+      <h1>Operator guide</h1>
+      <p class="lede">Everything an operator owns: the container host, storage and music rights,
+        secrets, the public URL and reverse proxy, backups, live broadcast and rebranding. muRooDio
+        ships no music and no station identity; you provide both.</p>
+    </div>
+
+    <div class="doc-layout">
+      <nav class="toc" aria-label="On this page">
+        <p class="toc-title">On this page</p>
+        <a href="#prerequisites">1. Prerequisites and roles</a>
+        <a href="#quick-start">2. Deploy with Docker Compose</a>
+        <a href="#storage">3. Storage and music sources</a>
+        <a href="#navidrome">4. Navidrome library</a>
+        <a href="#jingles">5. Jingles and ads</a>
+        <a href="#ingest">6. Gated ingest</a>
+        <a href="#scanning">7. Library scanning and playout</a>
+        <a href="#live">8. Live DJ and broadcast</a>
+        <a href="#settings">9. Settings reference</a>
+        <a href="#branding">10. Branding and assets</a>
+        <a href="#flags">11. Feature flags</a>
+        <a href="#security">12. Security, secrets and backups</a>
+        <a href="#limits">13. Limitations and what cannot be changed</a>
+        <a href="#troubleshooting">14. Troubleshooting</a>
+      </nav>
+
+      <div class="doc">
+        <section class="doc-section" id="prerequisites" aria-labelledby="prereq-heading">
+          <h2 id="prereq-heading">1. Prerequisites and roles</h2>
+          <p>muRooDio runs as a Docker Compose stack. The operator owns these tasks; none of them are
+            automated by the product:</p>
+          <ul>
+            <li><strong>Container runtime:</strong> a Linux host with Docker Engine and Compose v2.
+              AirPlay and Spotify Connect discovery expect a Linux Docker host with host networking
+              (not Docker Desktop on Windows).</li>
+            <li><strong>Storage and music rights:</strong> local directories, a Linux server disk, or
+              a NAS share (NFS/SMB) mounted read-only where the radio scans. Only use audio you own or
+              are legally allowed to use.</li>
+            <li><strong>Network and TLS:</strong> DNS, a TLS-terminating reverse proxy or tunnel if
+              you publish the station, and firewall rules for the ports you expose.</li>
+            <li><strong>Secrets:</strong> replace every <code>change-me-*</code> placeholder; keep
+              <code>.env</code> private; never commit it.</li>
+            <li><strong>Backups:</strong> your music, Navidrome data, ingest job data and radio
+              config volume.</li>
+            <li><strong>Live password:</strong> set a real <code>RADIO_LIVE_PASSWORD</code> before
+              going live.</li>
+          </ul>
+          <p>Listeners need only a browser or a Snapclient/AirPlay/Spotify device on the same
+            network or a published URL. Broadcasters need the live password and microphone access.</p>
+          <div class="callout">
+            <strong>Product, not station.</strong> The station name, description, logo, icons and
+            library are chosen by the operator. A devotional station is one possible deployment, not
+            the product's identity.
+          </div>
+        </section>
+
+        <section class="doc-section" id="quick-start" aria-labelledby="quick-heading">
+          <h2 id="quick-heading">2. Deploy with Docker Compose</h2>
+          <p>The repository's <code>docker-compose.yml</code> builds every custom image locally and
+            is self-contained. No specific container UI is required.</p>
+          <ol class="steps">
+            <li>
+              <h3>Clone and configure</h3>
+              <p>Copy the environment template, then replace every placeholder and every
+                deployment-specific default (bind paths, library roots, stream URL, station name,
+                passwords).</p>
+              <pre><code>git clone https://github.com/githubphadnis/muRooDio.git
+cd muRooDio
+cp .env.example .env
+# edit .env</code></pre>
+            </li>
+            <li>
+              <h3>Create host directories</h3>
+              <p>Pick one host root you control, for example <code>/srv/muroodio</code>. The music
+                directory is bind-mounted at <code>/music</code>; jingles live in its
+                <code>jingles/</code> subfolder.</p>
+              <pre><code>sudo mkdir -p /srv/muroodio/music/jingles /srv/muroodio/data/navidrome /srv/muroodio/data/ingest
+sudo chown -R 1000:1000 /srv/muroodio</code></pre>
+              <p>Then set <code>HOST_MUSIC_PATH</code>, <code>HOST_NAVIDROME_DATA</code> and
+                <code>HOST_INGEST_DATA</code> in <code>.env</code> to those paths.</p>
+            </li>
+            <li>
+              <h3>Choose your library roots and stream URL</h3>
+              <p>Set <code>RADIO_LIBRARY_DIRS</code> to the container paths the radio should scan
+                (for example <code>/music</code> or <code>/music,/media/nas/library</code>).
+                Set <code>RADIO_STATION_NAME</code> and <code>RADIO_STATION_DESCRIPTION</code>. If you
+                publish the station, set <code>RADIO_PUBLIC_STREAM_URL</code> to the public URL of
+                the Icecast mount (for example <code>https://radio.example.org/radio</code>).</p>
+            </li>
+            <li>
+              <h3>Set real secrets</h3>
+              <p>Replace <code>ICECAST_SOURCE_PASSWORD</code>, <code>ICECAST_ADMIN_PASSWORD</code>,
+                <code>ICECAST_RELAY_PASSWORD</code> and <code>RADIO_LIVE_PASSWORD</code>. The Icecast
+                source password must match in the <code>icecast</code> and <code>radio</code>
+                services (the compose file passes the same variable to both).</p>
+            </li>
+            <li>
+              <h3>Start the stack</h3>
+              <pre><code>docker compose up -d --build</code></pre>
+              <p>The <code>radio</code> service scans the library at startup and writes
+                <code>playlist.m3u</code> and <code>liquidsoap.liq</code> into the shared radio config
+                volume; <code>liquidsoap</code> starts after <code>radio</code> reports healthy.</p>
+            </li>
+            <li>
+              <h3>Probe and smoke test</h3>
+              <pre><code>curl -sS http://&lt;host&gt;:8092/health/live
+curl -sS http://&lt;host&gt;:8092/health/ready
+curl -sS http://&lt;host&gt;:4533/ping
+curl -sS http://&lt;host&gt;:8091/health/live
+curl -sS http://&lt;host&gt;:8091/health/ready
+curl -sS --max-time 5 http://&lt;host&gt;:8001/radio | head -c 256 | xxd</code></pre>
+              <p>Or run the helper script: <code>./scripts/smoke-health.sh &lt;host&gt;</code>. A
+                healthy radio <code>/health/ready</code> reports mapped roots, a track count,
+                <code>playlist_written: true</code>, <code>liquidsoap_script_written: true</code> and
+                <code>live_password_configured: true</code>.</p>
+            </li>
+          </ol>
+
+          <h3>Service URLs</h3>
+          <div class="table-wrap">
+            <table class="table-narrow">
+              <thead>
+                <tr><th scope="col">Default host URL</th><th scope="col">Purpose</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>http://&lt;host&gt;:8091/</code></td><td>Radio listener page/player, JSON API, <code>/broadcast</code> live desk</td></tr>
+                <tr><td><code>http://&lt;host&gt;:8001/radio</code></td><td>Icecast stream (MP3); status at <code>/status-json.xsl</code></td></tr>
+                <tr><td><code>http://&lt;host&gt;:8092/</code></td><td>Ingest operator UI (ownership confirmation required)</td></tr>
+                <tr><td><code>http://&lt;host&gt;:4533/</code></td><td>Navidrome library UI; <code>/ping</code> returns <code>pong</code></td></tr>
+                <tr><td><code>http://&lt;host&gt;:1780/</code></td><td>Snapweb (Snapcast host network)</td></tr>
+                <tr><td><code>tcp &lt;host&gt;:8005</code></td><td>Liquidsoap Harbor live input (Icecast source clients)</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="callout is-ok">
+            <strong>Public reverse proxy order.</strong> Route the stream mount path (default
+            <code>/radio</code>) to Icecast and everything else to the radio service. The stream-path
+            rule must be evaluated <em>before</em> any catch-all root rule, otherwise
+            <code>/radio</code> reaches the radio service and returns <code>404</code>. Use a WSS-capable
+            proxy for <code>/broadcast</code> and set <code>RADIO_PUBLIC_STREAM_URL</code> to the
+            public stream URL.
+          </div>
+        </section>
+
+        <section class="doc-section" id="storage" aria-labelledby="storage-heading">
+          <h2 id="storage-heading">3. Storage and music sources</h2>
+          <p>muRooDio ships no music. You map the music you own or are legally allowed to use.</p>
+          <ul>
+            <li><code>HOST_MUSIC_PATH</code> is bind-mounted at <code>/music</code>:
+              <ul>
+                <li><code>navidrome</code> reads <code>/music</code> read-write for its library.</li>
+                <li><code>ingest</code> writes to <code>/music/youtube</code> (configurable with
+                  <code>INGEST_MUSIC_DIR</code>) inside the same mount.</li>
+                <li><code>radio</code> and <code>liquidsoap</code> mount <code>/music</code>
+                  read-only.</li>
+              </ul>
+            </li>
+            <li><strong>Additional roots</strong> (a Linux server disk or a NAS share): mount them
+              read-only into <em>both</em> <code>radio</code> and <code>liquidsoap</code> at the same
+              container path, then list that path in <code>RADIO_LIBRARY_DIRS</code>. If only one of
+              the two services sees a path, the scan and the stream disagree.</li>
+            <li><strong>NFS example:</strong> <code>docker-compose.yml</code> defines a read-only NFS
+              Docker volume and mounts it into <code>radio</code> and <code>liquidsoap</code> at
+              <code>/media/music</code>. It reads its source host and export path from
+              <code>LIBRARY_NFS_HOST</code> and <code>LIBRARY_NFS_PATH</code> and uses
+              <code>nfsvers=3,ro,soft,nolock,timeo=100,retrans=3</code>. Point it at your NAS or
+              remove the volume. <code>nolock</code> avoids lockd issues through Docker; the NAS must
+              allow your Docker host read-only access to that export. Prefer explicit host bind
+              paths if you already mount the share on the host.</li>
+            <li><strong>Bind vs named volumes:</strong> bind paths for music and Navidrome/ingest data
+              so you control backups; named volumes for the Spotify cache (regenerable) and the
+              radio-generated config (<code>playlist.m3u</code> + <code>liquidsoap.liq</code>, which
+              contains secrets — keep it private).</li>
+            <li><strong>Directory owner:</strong> create host directories writable by container UID
+              <code>1000</code> (Navidrome and the radio config writer run as non-root).</li>
+          </ul>
+          <div class="callout">
+            <strong>Supported media files.</strong> <code>.mp3 .opus .ogg .flac .m4a .aac .wav
+            .mp4 .m4v .webm .mkv .mov</code> are scanned recursively. Video containers are decoded by
+            Liquidsoap through FFmpeg; the radio plays their audio.
+          </div>
+        </section>
+
+        <section class="doc-section" id="navidrome" aria-labelledby="nav-heading">
+          <h2 id="nav-heading">4. Navidrome library</h2>
+          <p>Navidrome runs from <code>deluan/navidrome:latest</code>, reads the shared
+            <code>/music</code> mount (<code>ND_MUSICFOLDER</code>) and persists its database under
+            <code>/data</code> (<code>HOST_NAVIDROME_DATA</code>).</p>
+          <ul>
+            <li>Open <code>http://&lt;host&gt;:4533/</code> and create the admin user in the UI on
+              first run. <code>ND_INITIAL_USER</code> / <code>ND_INITIAL_PASSWORD</code> are
+              documented in <code>.env.example</code> as commented options; the default compose file
+              does not forward them, so add them to the <code>navidrome</code> service environment
+              if you prefer to seed the admin account.</li>
+            <li>Rescans follow <code>ND_SCANSCHEDULE</code> (default <code>@every 1h</code>).
+              <code>ND_LOGLEVEL</code> sets Navidrome's log level; the compose file also sets
+              <code>ND_SESSIONTIMEOUT=24h</code>.</li>
+            <li>Navidrome and the radio read the same <code>/music</code> mount, so files added by
+              ingest (<code>/music/youtube</code>) and your own library appear in both once scanned
+              (radio scans are cached for <code>RADIO_SCAN_CACHE_SECONDS</code>).</li>
+            <li>Health probe: <code>GET /ping</code> on port 4533 returns <code>pong</code>.</li>
+          </ul>
+        </section>
+
+        <section class="doc-section" id="jingles" aria-labelledby="jingles-heading">
+          <h2 id="jingles-heading">5. Jingles and ads</h2>
+          <ul>
+            <li>Put jingle/ad media in <code>HOST_MUSIC_PATH/jingles</code> (container
+              <code>/music/jingles</code>, configurable with <code>RADIO_JINGLES_DIR</code>).</li>
+            <li>If <code>/music/jingles/playlist.m3u</code> exists (configurable with
+              <code>RADIO_JINGLES_PLAYLIST</code>), it restricts and orders the jingles: entries are
+              kept in listed order, only existing supported media files are used, relative paths
+              resolve against the playlist folder, and <code>#</code> lines are ignored. Without the
+              playlist, the whole jingles folder is scanned recursively.</li>
+            <li>The jingles folder is excluded from the track scan, so jingles never play as regular
+              tracks.</li>
+            <li>One jingle is inserted after every <code>RADIO_JINGLE_EVERY</code> tracks (default
+              <code>3</code>, minimum <code>1</code>) when jingles exist. Jingle selection is
+              controlled by the <code>radio.jingles</code> feature flag; when it is off, jingles are
+              not inserted.</li>
+          </ul>
+        </section>
+
+        <section class="doc-section" id="ingest" aria-labelledby="ingest-heading">
+          <h2 id="ingest-heading">6. Gated ingest (owned or permitted content)</h2>
+          <p>The ingest service is a FastAPI UI and API that downloads a YouTube channel you are
+            allowed to use, converts it to MP3, loudness-normalizes it and writes it under
+            <code>/music/youtube</code>.</p>
+          <ul>
+            <li><strong>Legal gate:</strong> the UI checkbox and the API field
+              <code>ownership_confirmed</code> (truthy values <code>1</code>, <code>true</code>,
+              <code>on</code>, <code>yes</code>) are enforced server-side. Without confirmation the
+              form re-renders with an error and <code>POST /api/ingest</code> returns <code>400</code>.
+              The confirmation is a declaration, not a technical rights check.</li>
+            <li><strong>Inputs accepted:</strong> a full channel URL, an <code>@handle</code>, or a
+              <code>UC…</code> channel ID. Channel-page suffixes such as <code>/videos</code>,
+              <code>/streams</code>, <code>/shorts</code> are handled.</li>
+            <li><strong>Pipeline:</strong> <code>yt-dlp</code> with <code>--ignore-errors
+              --no-overwrites</code>, a per-channel <code>archive.txt</code>, audio extraction to MP3
+              (quality 0), and ffmpeg post-processing <code>loudnorm=I=-16:TP=-1.5:LRA=11</code>;
+              output files are named <code>uploader - title [id].ext</code> with restricted
+              filenames and written under <code>INGEST_MUSIC_DIR</code>.</li>
+            <li><strong>Scrub:</strong> job/channel names are sanitized for filesystem safety
+              (unsafe characters removed, whitespace collapsed, 120-character limit). Scrub does
+              <em>not</em> remove copyright and does <em>not</em> bypass DRM.</li>
+            <li><strong>Capacity:</strong> <code>INGEST_MAX_JOBS</code> (default <code>1</code>)
+              limits concurrent jobs; extra requests return <code>429</code>. Each job times out after
+              <code>INGEST_TIMEOUT_SEC</code> (default <code>21600</code> seconds) and is killed.</li>
+            <li><strong>Job state:</strong> JSON job files live in <code>INGEST_JOBS_DIR</code>
+              (default <code>/data/jobs</code>) and survive restarts; the UI lists recent jobs and
+              exposes <code>GET /api/jobs</code> and <code>GET /api/jobs/{job_id}</code>.</li>
+            <li><strong>Readiness:</strong> <code>/health/ready</code> runs
+              <code>yt-dlp --version</code> and <code>ffmpeg -version</code> and returns
+              <code>503</code> if either is missing.</li>
+            <li><strong>Dependency:</strong> the image pins a yt-dlp release with a checksum
+              (<code>YTDLP_VERSION</code> / <code>YTDLP_SHA256</code> build args in
+              <code>ingest/Dockerfile</code>). If a source site changes, update the pin and rebuild.</li>
+          </ul>
+          <div class="callout is-warn">
+            <strong>Only download what you own or are legally allowed to download for personal
+            use.</strong> The gate is a confirmation, not a license.
+          </div>
+        </section>
+
+        <section class="doc-section" id="scanning" aria-labelledby="scan-heading">
+          <h2 id="scanning-heading">7. Library scanning and playout</h2>
+          <ul>
+            <li>The radio scans every root in <code>RADIO_LIBRARY_DIRS</code> recursively, sorts
+              files deterministically, de-duplicates by path and excludes the jingles folder. If
+              <code>RADIO_LIBRARY_DIRS</code> is empty it falls back to
+              <code>RADIO_LIBRARY_DIR</code> (<code>/music</code>). The compose file ships an example
+              list — replace it with your own roots.</li>
+            <li>Scans are cached for <code>RADIO_SCAN_CACHE_SECONDS</code> (default <code>60</code>,
+              <code>0</code> disables the cache) because large libraries on network shares are
+              expensive to scan.</li>
+            <li>The playout builder takes <code>RADIO_TRACK_COUNT</code> tracks (default
+              <code>24</code>), shuffles each cycle deterministically from a seed, avoids immediate
+              repeats, and interleaves a jingle after every <code>RADIO_JINGLE_EVERY</code> tracks.
+              The listener page previews up to <code>min(RADIO_TRACK_COUNT, 12)</code> items; the API
+              accepts <code>track_count</code> (1–500) and <code>seed</code>.</li>
+            <li>At startup (when <code>radio.enabled</code> is on) the radio regenerates
+              <code>playlist.m3u</code> and <code>liquidsoap.liq</code> into
+              <code>RADIO_DATA_DIR</code> (default <code>/data/radio</code>). When the playlist is
+              requested and missing, it is regenerated on demand.</li>
+            <li><strong>Force a refresh:</strong> set <code>RADIO_CONTROL_TOKEN</code> to a random
+              secret and call <code>POST /api/refresh</code> with header
+              <code>X-Radio-Control-Token: &lt;token&gt;</code>. Missing header → <code>401</code>;
+              empty or <code>change-me-*</code> token → <code>403</code> (disabled); wrong token →
+              <code>403</code>. The refresh rescans the library and jingles and rewrites both files.</li>
+            <li><strong>Applying changes:</strong> after adding music or changing settings, either
+              restart the stack (the radio regenerates at startup) or call refresh and restart
+              Liquidsoap so it reloads the script.</li>
+          </ul>
+        </section>
+
+        <section class="doc-section" id="live" aria-labelledby="live-heading">
+          <h2 id="live-heading">8. Live DJ and broadcast</h2>
+          <h3>Browser broadcaster (<code>/broadcast</code>)</h3>
+          <ul>
+            <li>Open <code>http://&lt;host&gt;:8091/broadcast</code> (or your public HTTPS origin plus
+              <code>/broadcast</code>). The page is gated by <code>radio.enabled</code> and
+              <code>radio.live_dj</code>; when off it returns <code>404</code>.</li>
+            <li>Enter <code>RADIO_LIVE_PASSWORD</code>, allow microphone access and press Go live. The
+              browser captures audio with <code>MediaRecorder</code>, streams it over a same-origin
+              WebSocket (<code>/broadcast/ws</code>), and the radio service pipes it through
+              <code>ffmpeg</code> to MP3 128 kbps, 44.1 kHz stereo into the Liquidsoap Harbor input
+              (<code>RADIO_LIVE_HOST</code>, <code>RADIO_LIVE_PORT</code>, <code>RADIO_LIVE_MOUNT</code>).</li>
+            <li>Accepted MediaRecorder MIME types: <code>audio/webm</code>, <code>audio/ogg</code>,
+              <code>audio/mp4</code>. Unsupported formats are rejected with an error message.</li>
+            <li>Keep the page in the foreground and the screen awake while live. Microphone capture
+              requires a secure context (<code>https://</code> or <code>localhost</code>).</li>
+            <li>The relay authenticates the password, limits failed attempts per client (5 per 60 s)
+              and reports errors over the WebSocket. It stores no recording.</li>
+          </ul>
+          <h3>Icecast source client (optional, e.g. B.U.T.T)</h3>
+          <ul>
+            <li>Server type <code>Icecast2</code>, host <code>&lt;host&gt;</code>, port
+              <code>RADIO_LIVE_HOST_PORT</code> (default <code>8005</code>), mount
+              <code>/&lt;RADIO_LIVE_MOUNT&gt;</code> (default <code>/live</code>), username
+              <code>RADIO_LIVE_USER</code> (default <code>source</code>), password
+              <code>RADIO_LIVE_PASSWORD</code>.</li>
+            <li>The Harbor port is a separate TCP port; publishing it over HTTPS needs a separate TCP
+              tunnel or proxy. The browser desk does not need it (it connects internally).</li>
+          </ul>
+          <h3>Behavior</h3>
+          <ul>
+            <li>Live input is generated into <code>liquidsoap.liq</code> only when
+              <code>radio.live_dj</code> is on. Liquidsoap uses a non-track-sensitive fallback, so a
+              connecting live source overrides automation immediately; when it disconnects,
+              automation (tracks and jingles) resumes on the same Icecast stream URL.</li>
+            <li><code>RADIO_LIVE_PASSWORD</code> must be non-empty and must not start with
+              <code>change-me-</code>. Otherwise readiness reports
+              <code>live_password_configured: false</code> and returns <code>503</code>, and the
+              broadcast WebSocket refuses to start with "Live broadcast password is not configured."</li>
+            <li>After changing <code>RADIO_LIVE_PASSWORD</code> (or other live settings), redeploy or
+              restart so the radio service regenerates <code>liquidsoap.liq</code> and Liquidsoap
+              reloads it.</li>
+          </ul>
+        </section>
+
+        <section class="doc-section" id="settings" aria-labelledby="settings-heading">
+          <h2 id="settings-heading">9. Settings reference</h2>
+          <p>All settings are environment variables read at startup. Replace every
+            <code>change-me-*</code> placeholder. Defaults are code/compose defaults unless noted;
+            variables not listed in <code>.env.example</code> are marked "code/compose only".</p>
+
+          <h3>Host mounts and storage</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th scope="col">Variable</th><th scope="col">Default / example</th><th scope="col">Purpose</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>HOST_MUSIC_PATH</code></td><td><code>./data/music</code>; set an absolute host path</td><td>Bind root at <code>/music</code> for Navidrome, ingest (rw), radio and Liquidsoap (ro). Jingles in <code>jingles/</code>.</td></tr>
+                <tr><td><code>HOST_NAVIDROME_DATA</code></td><td><code>./data/navidrome</code></td><td>Navidrome data directory (<code>/data</code>): database, config, cache.</td></tr>
+                <tr><td><code>HOST_INGEST_DATA</code></td><td><code>./data/ingest</code></td><td>Ingest job state (<code>/data</code>): job JSON and logs.</td></tr>
+                <tr><td><code>HOST_PIPES_PATH</code></td><td>— (optional)</td><td>Shared FIFO directory for split audio-source setups; declared in <code>.env.example</code>, not wired in the default compose file.</td></tr>
+                <tr><td><code>LIBRARY_NFS_HOST</code>, <code>LIBRARY_NFS_PATH</code></td><td><code>nas.local</code>, <code>/volume1/music</code></td><td>Optional read-only NFS Docker volume example in <code>docker-compose.yml</code> (mounted into <code>radio</code> and <code>liquidsoap</code> at <code>/media/music</code>). Point them at your NAS export or remove the volume.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Ports</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">Purpose</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>INGEST_HOST_PORT</code></td><td><code>8092</code></td><td>Host port → ingest container <code>8090</code>.</td></tr>
+                <tr><td><code>NAVIDROME_HOST_PORT</code></td><td><code>4533</code></td><td>Host port → Navidrome <code>4533</code>.</td></tr>
+                <tr><td><code>RADIO_HOST_PORT</code></td><td><code>8091</code></td><td>Host port → radio service <code>8091</code>.</td></tr>
+                <tr><td><code>ICECAST_HOST_PORT</code></td><td><code>8001</code></td><td>Host port → Icecast container <code>8000</code>.</td></tr>
+                <tr><td><code>RADIO_LIVE_HOST_PORT</code></td><td><code>8005</code></td><td>Host port → Liquidsoap Harbor live input (for Icecast source clients).</td></tr>
+                <tr><td><code>INGEST_PORT</code></td><td><code>8090</code></td><td>Ingest HTTP port inside the container; keep aligned with the compose mapping.</td></tr>
+                <tr><td><code>RADIO_PORT</code></td><td><code>8091</code></td><td>Radio HTTP port inside the container; keep aligned with the compose mapping.</td></tr>
+                <tr><td><code>TZ</code></td><td><code>UTC</code></td><td>Timezone passed to the snapcast container.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="note">Snapcast runs with <code>network_mode: host</code> and fixed ports from
+            <code>config/snapserver.conf</code>: <code>1780</code> Snapweb, <code>1704</code> stream,
+            <code>1705</code> TCP, and AirPlay ports <code>5000</code>/<code>7000</code>.</p>
+
+          <h3>Navidrome</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">Purpose</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>ND_MUSICFOLDER</code></td><td><code>/music</code></td><td>Library folder inside the Navidrome container.</td></tr>
+                <tr><td><code>ND_DATAFOLDER</code></td><td><code>/data</code></td><td>Data folder inside the container.</td></tr>
+                <tr><td><code>ND_SCANSCHEDULE</code></td><td><code>@every 1h</code></td><td>Library rescan schedule.</td></tr>
+                <tr><td><code>ND_LOGLEVEL</code></td><td><code>info</code></td><td>Navidrome log level.</td></tr>
+                <tr><td><code>ND_INITIAL_USER</code></td><td>— (commented, optional)</td><td>Optional first admin username; not forwarded by default compose — add to the navidrome service environment to use.</td></tr>
+                <tr><td><code>ND_INITIAL_PASSWORD</code></td><td><code>change-me</code> (commented, optional)</td><td>Optional first admin password; same forwarding note.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="note">The compose file also sets <code>ND_SESSIONTIMEOUT=24h</code> on the
+            Navidrome service.</p>
+
+          <h3>Ingest</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">Purpose</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>INGEST_PORT</code></td><td><code>8090</code></td><td>Ingest HTTP port inside the container.</td></tr>
+                <tr><td><code>INGEST_MUSIC_DIR</code></td><td><code>/music/youtube</code></td><td>Output directory for finished audio; must sit under the shared music mount.</td></tr>
+                <tr><td><code>INGEST_JOBS_DIR</code></td><td><code>/data/jobs</code></td><td>Job JSON state directory.</td></tr>
+                <tr><td><code>INGEST_MAX_JOBS</code></td><td><code>1</code></td><td>Maximum concurrent yt-dlp jobs; extra requests return <code>429</code>.</td></tr>
+                <tr><td><code>INGEST_TIMEOUT_SEC</code></td><td><code>21600</code> (code default)</td><td>Per-job timeout in seconds; add to the ingest service environment to override.</td></tr>
+                <tr><td><code>LOG_LEVEL</code></td><td><code>INFO</code></td><td>Log level for ingest and radio.</td></tr>
+                <tr><td><code>RADIO_STATION_NAME</code></td><td><code>Radio Station</code> (example)</td><td>Station name shown in the ingest UI.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Radio</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">Purpose</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>RADIO_PORT</code></td><td><code>8091</code></td><td>Radio HTTP port inside the container.</td></tr>
+                <tr><td><code>RADIO_LIBRARY_DIR</code></td><td><code>/music</code></td><td>Single fallback library root when <code>RADIO_LIBRARY_DIRS</code> is empty (compose/code only).</td></tr>
+                <tr><td><code>RADIO_LIBRARY_DIRS</code></td><td>unset in code → <code>RADIO_LIBRARY_DIR</code>; compose ships an example list</td><td>Comma-separated roots scanned recursively. Set to your own paths, e.g. <code>/music,/media/nas/library</code>.</td></tr>
+                <tr><td><code>RADIO_SCAN_CACHE_SECONDS</code></td><td><code>60</code></td><td>Cache TTL for library/jingles scans; <code>0</code> disables the cache.</td></tr>
+                <tr><td><code>RADIO_JINGLES_DIR</code></td><td><code>/music/jingles</code></td><td>Jingles/ads folder; excluded from track scans (compose/code only).</td></tr>
+                <tr><td><code>RADIO_JINGLES_PLAYLIST</code></td><td><code>/music/jingles/playlist.m3u</code></td><td>Optional M3U that restricts/orders jingles when present (compose/code only).</td></tr>
+                <tr><td><code>RADIO_JINGLE_EVERY</code></td><td><code>3</code></td><td>Insert one jingle after every N tracks (minimum 1).</td></tr>
+                <tr><td><code>RADIO_TRACK_COUNT</code></td><td><code>24</code></td><td>Tracks per generated playout cycle (minimum 1).</td></tr>
+                <tr><td><code>RADIO_DATA_DIR</code></td><td><code>/data/radio</code></td><td>Shared volume for generated files (compose/code only).</td></tr>
+                <tr><td><code>RADIO_PLAYLIST_PATH</code></td><td><code>/data/radio/playlist.m3u</code></td><td>Generated M3U path read by Liquidsoap (compose/code only).</td></tr>
+                <tr><td><code>RADIO_LIQUIDSOAP_SCRIPT</code></td><td><code>/data/radio/liquidsoap.liq</code></td><td>Generated Liquidsoap script path (compose/code only).</td></tr>
+                <tr><td><code>RADIO_ICECAST_MOUNT</code></td><td><code>/radio</code></td><td>Icecast mount name and public stream path.</td></tr>
+                <tr><td><code>RADIO_PUBLIC_STREAM_URL</code></td><td>— (empty)</td><td>Public stream URL used by the listener page/API. When empty the browser falls back to <code>http(s)://&lt;page-host&gt;:&lt;RADIO_PUBLIC_ICECAST_PORT&gt;&lt;RADIO_ICECAST_MOUNT&gt;</code>.</td></tr>
+                <tr><td><code>RADIO_PUBLIC_ICECAST_PORT</code></td><td><code>8001</code> (compose sets it from <code>ICECAST_HOST_PORT</code>)</td><td>Public Icecast port used in that fallback URL.</td></tr>
+                <tr><td><code>RADIO_ICECAST_HOST</code></td><td><code>icecast</code></td><td>Internal Icecast hostname radio uses for status queries (compose/code only).</td></tr>
+                <tr><td><code>RADIO_ICECAST_PORT</code></td><td><code>8000</code></td><td>Internal Icecast port (compose/code only).</td></tr>
+                <tr><td><code>RADIO_STATION_NAME</code></td><td><code>Radio Station</code> (example)</td><td>Public station name: listener page, <code>/broadcast</code>, ingest UI, Icecast source name, generated Liquidsoap script.</td></tr>
+                <tr><td><code>RADIO_STATION_DESCRIPTION</code></td><td><code>Self-hosted internet radio</code> (example)</td><td>Station description in listener meta/about copy and Icecast source metadata.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Icecast</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">Purpose</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>ICECAST_HOST_PORT</code></td><td><code>8001</code></td><td>Host port for the listener endpoint.</td></tr>
+                <tr><td><code>ICECAST_HOSTNAME</code></td><td><code>localhost</code></td><td>Icecast hostname setting.</td></tr>
+                <tr><td><code>ICECAST_SOURCE_PASSWORD</code></td><td><code>change-me-icecast-source</code></td><td>Source password shared by Icecast and the radio service (written into <code>liquidsoap.liq</code>).</td></tr>
+                <tr><td><code>ICECAST_ADMIN_PASSWORD</code></td><td><code>change-me-icecast-admin</code></td><td>Icecast admin password.</td></tr>
+                <tr><td><code>ICECAST_RELAY_PASSWORD</code></td><td><code>change-me-icecast-relay</code></td><td>Icecast relay password.</td></tr>
+                <tr><td><code>ICECAST_MAX_CLIENTS</code></td><td><code>100</code></td><td>Listener connection limit.</td></tr>
+                <tr><td><code>ICECAST_MAX_SOURCES</code></td><td><code>4</code></td><td>Source connection limit.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Live DJ / Liquidsoap Harbor</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">Purpose</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>RADIO_LIVE_HOST_PORT</code></td><td><code>8005</code></td><td>Host port for the Harbor live input (Icecast source clients).</td></tr>
+                <tr><td><code>RADIO_LIVE_HOST</code></td><td><code>liquidsoap</code></td><td>Internal hostname the radio relay uses for Harbor.</td></tr>
+                <tr><td><code>RADIO_LIVE_MOUNT</code></td><td><code>live</code></td><td>Harbor mount (source clients use <code>/live</code>).</td></tr>
+                <tr><td><code>RADIO_LIVE_USER</code></td><td><code>source</code></td><td>Harbor source username.</td></tr>
+                <tr><td><code>RADIO_LIVE_PASSWORD</code></td><td><code>change-me-live-password</code></td><td>Live password for <code>/broadcast</code> and source clients. Must be non-empty and not start with <code>change-me-</code>.</td></tr>
+                <tr><td><code>RADIO_LIVE_PORT</code></td><td><code>8005</code></td><td>Container-internal Harbor port (compose/code only).</td></tr>
+                <tr><td><code>RADIO_CONTROL_TOKEN</code></td><td>— (empty = disabled)</td><td>Optional secret enabling <code>POST /api/refresh</code> via <code>X-Radio-Control-Token</code>; empty or <code>change-me-*</code> disables it (<code>403</code>).</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Snapcast and device names</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">Purpose</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>SNAPCAST_DEVICE_NAME</code></td><td><code>muRooDio</code></td><td>Declared in <code>.env.example</code> for the Snapcast device name. The default compose file passes only <code>TZ</code> to the snapcast service and <code>config/snapserver.conf</code> sets device names to <code>muRooDio</code>; change the config and rebuild the snapcast image to rename discovery.</td></tr>
+                <tr><td><code>AIRPLAY_NAME</code></td><td>unset (defaults to <code>SNAPCAST_DEVICE_NAME</code>)</td><td>Optional AirPlay discovery name declared in <code>.env.example</code>; not forwarded by the default compose file.</td></tr>
+                <tr><td><code>SPOTIFY_NAME</code></td><td>unset (defaults to <code>SNAPCAST_DEVICE_NAME</code>)</td><td>Optional Spotify Connect discovery name declared in <code>.env.example</code>; not forwarded by the default compose file.</td></tr>
+                <tr><td><code>TZ</code></td><td><code>UTC</code></td><td>Timezone passed to the snapcast container.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Feature flags and context</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">Purpose</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>MUROODIO_PLAN</code></td><td><code>selfhosted</code></td><td>Plan/tier context matched by flag rules. <code>disabled</code> triggers the shipped kill-switch rule (all flags off).</td></tr>
+                <tr><td><code>MUROODIO_USER</code></td><td><code>local</code></td><td>User/account context matched by flag rules.</td></tr>
+                <tr><td><code>MUROODIO_FEATURES_FILE</code></td><td><code>/app/config/features.json</code></td><td>Optional override path for the feature config inside the container.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="doc-section" id="branding" aria-labelledby="branding-heading">
+          <h2 id="branding-heading">10. Branding and assets</h2>
+          <p>Branding is operator-owned and changed in your fork or environment — there is no in-app
+            admin UI.</p>
+          <ul>
+            <li><strong>Station name and description:</strong> set <code>RADIO_STATION_NAME</code> and
+              <code>RADIO_STATION_DESCRIPTION</code> in your environment and restart/redeploy. They
+              flow into the listener page, <code>/broadcast</code>, ingest UI, API responses and the
+              generated Liquidsoap/Icecast source metadata.</li>
+            <li><strong>App favicon, touch icon and logo files:</strong> the radio and ingest apps ship
+              <code>favicon.svg</code>, <code>apple-touch-icon.png</code>, <code>icon-192.png</code>
+              and <code>icon-512.png</code> in <code>radio/radio_app/static/</code> and
+              <code>ingest/app/static/</code>, linked from every page. Replace those files in your
+              fork and rebuild the images.</li>
+            <li><strong>Design tokens:</strong> the warm paper / terracotta / gold palette and font
+              stacks live in <code>radio/radio_app/static/style.css</code>,
+              <code>radio/radio_app/static/broadcast.css</code>,
+              <code>ingest/app/static/style.css</code> and <code>site/styles.css</code>, with the
+              system documented in <code>DESIGN.md</code>.</li>
+            <li><strong>Public site assets:</strong> <code>site/assets/</code> holds
+              <code>favicon.svg</code>, <code>diya.svg</code> and <code>mandala.svg</code>. Replace
+              those vector files to rebrand the static site; pages reference them relatively.</li>
+            <li><strong>Snapcast discovery names:</strong> edit <code>devicename=…</code> entries in
+              <code>config/snapserver.conf</code> and rebuild the snapcast image.</li>
+            <li><strong>Feature flag descriptions:</strong> text in <code>config/features.json</code>
+              is baked into the radio/ingest images; rebuild after editing.</li>
+          </ul>
+          <div class="callout">
+            <strong>Restart semantics.</strong> Environment changes take effect on restart/redeploy.
+            The radio service regenerates <code>liquidsoap.liq</code> on startup, so restart the
+            stack (or refresh and restart Liquidsoap) after changing station, live or Icecast
+            settings.
+          </div>
+        </section>
+
+        <section class="doc-section" id="flags" aria-labelledby="flags-heading">
+          <h2 id="flags-heading">11. Feature flags</h2>
+          <p>Every product feature is gated by the shared rule engine
+            (<code>common/feature_flags.py</code>) using <code>config/features.json</code> (baked
+            into the radio and ingest images at <code>/app/config/features.json</code>) and runtime
+            context from <code>MUROODIO_PLAN</code> / <code>MUROODIO_USER</code>.</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th scope="col">Flag</th><th scope="col">Gates</th><th scope="col">Default</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>ingest.enabled</code></td><td>Ingest UI, jobs API, <code>/api/ingest</code>, ingest readiness</td><td><code>true</code></td></tr>
+                <tr><td><code>radio.enabled</code></td><td>Radio UI/API, playout generation, playlist endpoint, radio readiness</td><td><code>true</code></td></tr>
+                <tr><td><code>radio.live_dj</code></td><td>Harbor live input in the generated Liquidsoap script, listener live section, <code>/broadcast</code> page and WebSocket relay</td><td><code>true</code></td></tr>
+                <tr><td><code>radio.jingles</code></td><td>Jingle selection and insertion in the playout</td><td><code>true</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ul>
+            <li><strong>Rule shape:</strong> each flag has a <code>default</code> boolean and an
+              ordered <code>rules</code> list:
+              <code>{"when": {"plan": ["free", "pro"], "user": ["account-name"]}, "enabled": true}</code>.
+              Every key in <code>when</code> must match the context (case-insensitive; string or list
+              of strings). Rules run in order and the <strong>last matching rule wins</strong>.
+              Unknown flags evaluate to <code>false</code>.</li>
+            <li><strong>Fail closed:</strong> a missing or invalid config file (bad JSON, missing
+              top-level <code>flags</code> object, non-boolean default, bad rule list) makes every
+              flag <code>false</code>, reports <code>config_loaded: false</code> (with
+              <code>config_error</code>) on <code>/api/features</code>, and makes readiness return
+              <code>503</code>.</li>
+            <li><strong>Kill switch:</strong> the shipped config disables all four flags when
+              <code>MUROODIO_PLAN=disabled</code>; the default <code>selfhosted</code> context keeps
+              all features on.</li>
+            <li><strong>Inspect:</strong> <code>GET :8091/api/features</code> (radio) and
+              <code>GET :8092/api/features</code> (ingest) return the evaluated plan, user, flags and
+              config status — no secrets.</li>
+            <li><strong>When a flag is off:</strong> that app's UI/API returns <code>404</code>
+              <code>Feature disabled: …</code> and its <code>/health/ready</code> returns
+              <code>503</code> <code>{"status":"disabled","feature":"…"}</code>. <code>/health/live</code>
+              stays <code>200</code>. If <code>radio.enabled</code> is off, startup skips playout
+              generation.</li>
+            <li><strong>No admin UI:</strong> edit <code>config/features.json</code> in your fork and
+              rebuild the images, or point <code>MUROODIO_FEATURES_FILE</code> at a mounted file.
+              Plan rules for paid/free tiers can be added in the same JSON.</li>
+          </ul>
+        </section>
+
+        <section class="doc-section" id="security" aria-labelledby="security-heading">
+          <h2 id="security-heading">12. Security, secrets and backups</h2>
+          <ul>
+            <li><strong>Secrets checklist:</strong> <code>ICECAST_SOURCE_PASSWORD</code>,
+              <code>ICECAST_ADMIN_PASSWORD</code>, <code>ICECAST_RELAY_PASSWORD</code>,
+              <code>RADIO_LIVE_PASSWORD</code>, optional <code>ND_INITIAL_PASSWORD</code>, optional
+              <code>RADIO_CONTROL_TOKEN</code>. Never keep a <code>change-me-*</code> value in a
+              deployment you expose.</li>
+            <li><code>.env</code> is gitignored; never commit it.</li>
+            <li><strong>Generated files contain secrets:</strong> <code>liquidsoap.liq</code> holds
+              the Icecast source password and live password. It and <code>playlist.m3u</code> live in
+              the shared radio config volume; keep that volume private and never share or commit it.</li>
+            <li><strong>No user accounts on ingest or broadcast:</strong> the ingest UI/API are
+              protected only by the feature flag and the ownership confirmation; the broadcast relay
+              by <code>RADIO_LIVE_PASSWORD</code> and a failed-attempt limiter (5 per 60 s per
+              client). Restrict operator pages at the network or reverse-proxy layer, publish only
+              what listeners need, and terminate TLS at your proxy.</li>
+            <li><strong>Reverse proxy:</strong> route the stream path (default <code>/radio</code>) to
+              Icecast before the catch-all route to the radio service; support WebSocket upgrades for
+              <code>/broadcast</code>; set <code>RADIO_PUBLIC_STREAM_URL</code> accordingly. The
+              Harbor port is raw TCP for source clients; publish it only over a private network or a
+              separate TCP tunnel.</li>
+            <li><strong>Backups (operator-owned):</strong> music library (<code>HOST_MUSIC_PATH</code>),
+              Navidrome data (<code>HOST_NAVIDROME_DATA</code>), ingest job history
+              (<code>HOST_INGEST_DATA</code>, optional), and the radio config volume (contains
+              secrets — encrypt or restrict backups). The Spotify cache volume is regenerable.</li>
+            <li><strong>Container updates:</strong> rebuild custom images after pulling changes
+              (<code>docker compose up -d --build</code>) and re-pull the third-party images
+              (Navidrome, Icecast, Liquidsoap) on your own maintenance schedule.</li>
+          </ul>
+        </section>
+
+        <section class="doc-section" id="limits" aria-labelledby="limits-heading">
+          <h2 id="limits-heading">13. Limitations and what cannot be changed in-app</h2>
+          <ul>
+            <li><strong>No admin settings UI.</strong> All settings are environment variables plus
+              restart/redeploy. Station name/description are env-only. Feature flags and Snapcast
+              config are baked into images. App icons/logo and the site assets are files you replace
+              in your fork and rebuild.</li>
+            <li><strong>No bundled music.</strong> You supply and are responsible for all audio.</li>
+            <li><strong>No DRM circumvention or copyright stripping.</strong> The ingest gate is an
+              ownership/personal-use confirmation only; scrub is filesystem sanitization. Ingest
+              depends on yt-dlp; if a source changes, update the pinned yt-dlp version/checksum and
+              rebuild the ingest image.</li>
+            <li><strong>Spotify Connect requires Spotify Premium</strong> (librespot limitation).</li>
+            <li><strong>AirPlay/Spotify discovery requires mDNS on the LAN</strong> and a Linux Docker
+              host with <code>network_mode: host</code>; it is not reliable under Docker Desktop on
+              Windows.</li>
+            <li><strong>Browser broadcast constraints:</strong> microphone capture needs a secure
+              context (HTTPS or localhost); keep the page foreground and screen awake; one
+              <code>ffmpeg</code> relay per WebSocket connection; output is MP3 128 kbps stereo
+              44.1 kHz; accepted input MIME types are <code>audio/webm</code>, <code>audio/ogg</code>,
+              <code>audio/mp4</code>; nothing is recorded or stored.</li>
+            <li><strong>Playout is not a scheduler:</strong> it is a deterministic shuffled cycle
+              regenerated at startup/refresh with jingles after every N tracks. There is no
+              clock/calendar programming, no per-hour show schedule and no crossfade config UI.</li>
+            <li><strong>One station per deployment:</strong> one Icecast mount, one station
+              name/description, one live input.</li>
+            <li><strong>No PWA/offline mode, no Home Assistant integration</strong> (listed as later);
+              Volumio is a non-goal.</li>
+            <li><strong>Broadcast relay password handling:</strong> the relay passes the live
+              password to ffmpeg's Icecast URL, so it is visible to the container's own process
+              list. Keep the host single-tenant/trusted.</li>
+          </ul>
+        </section>
+
+        <section class="doc-section" id="troubleshooting" aria-labelledby="trouble-heading">
+          <h2 id="trouble-heading">14. Troubleshooting</h2>
+          <p>Each item below maps to a verified code path. Check <code>/health/live</code> first
+            (process up) and then <code>/health/ready</code> (configuration and data).</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th scope="col">Symptom</th><th scope="col">Verified cause and fix</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>/health/ready</code> returns <code>503</code> with <code>error: "feature config unavailable"</code>, <code>config_loaded: false</code></td>
+                  <td>The feature config file is missing or invalid (bad JSON, missing <code>flags</code> object, non-boolean default, invalid rules). Restore a valid <code>/app/config/features.json</code> (rebuild the image) or point <code>MUROODIO_FEATURES_FILE</code> at a valid file. All flags fail closed while broken; UI/API return <code>404</code>.</td>
+                </tr>
+                <tr>
+                  <td>Radio or ingest UI/API returns <code>404 Feature disabled: …</code>; ready returns <code>503</code> <code>{"status":"disabled"}</code></td>
+                  <td>The relevant flag is off: <code>MUROODIO_PLAN=disabled</code> or a custom rule in <code>config/features.json</code>. Check <code>/api/features</code>; set the plan back to <code>selfhosted</code> or fix the rules and rebuild/remount the config.</td>
+                </tr>
+                <tr>
+                  <td>Radio ready is <code>503 degraded</code> with <code>live_password_configured: false</code>; <code>/broadcast</code> says "Live broadcast password is not configured."</td>
+                  <td><code>RADIO_LIVE_PASSWORD</code> is empty or still starts with <code>change-me-</code>. Set a real secret and restart/redeploy so <code>liquidsoap.liq</code> is regenerated.</td>
+                </tr>
+                <tr>
+                  <td>Radio ready is <code>503 degraded</code> with <code>tracks: 0</code> or a <code>library_dirs</code> entry <code>false</code>; listener page says no audio files found</td>
+                  <td>No supported media in the configured roots, a root path is wrong inside the container, or the mount is unreadable. Check <code>RADIO_LIBRARY_DIRS</code>, confirm the mount exists in both <code>radio</code> and <code>liquidsoap</code>, and check logs for <code>permission denied</code> on NFS/SMB. Wait for <code>RADIO_SCAN_CACHE_SECONDS</code> or call <code>POST /api/refresh</code>.</td>
+                </tr>
+                <tr>
+                  <td>Radio ready shows <code>playlist_written: false</code> or <code>liquidsoap_script_written: false</code></td>
+                  <td>The radio service could not write <code>RADIO_PLAYLIST_PATH</code> / <code>RADIO_LIQUIDSOAP_SCRIPT</code> under <code>RADIO_DATA_DIR</code>. Check the shared radio config volume is writable by the radio container and readable by Liquidsoap.</td>
+                </tr>
+                <tr>
+                  <td>Stream at <code>:8001/radio</code> is silent or missing; Liquidsoap logs errors</td>
+                  <td>Confirm <code>ICECAST_SOURCE_PASSWORD</code> matches between the <code>icecast</code> and <code>radio</code> services, the generated <code>playlist.m3u</code> and <code>liquidsoap.liq</code> exist, and <code>RADIO_ICECAST_HOST</code>/<code>RADIO_ICECAST_PORT</code>/<code>RADIO_ICECAST_MOUNT</code> match the Icecast service. Restart Liquidsoap after regenerating the script.</td>
+                </tr>
+                <tr>
+                  <td><code>/api/now-playing</code> returns <code>reachable: false</code></td>
+                  <td>The radio service could not query Icecast's <code>/status-json.xsl</code> (timeout 1.5 s) — Icecast is down or host/port is wrong. The player degrades to an offline/unavailable state.</td>
+                </tr>
+                <tr>
+                  <td>Player hits <code>404</code> on the public stream URL</td>
+                  <td><code>RADIO_PUBLIC_STREAM_URL</code> is unset/wrong, or the reverse proxy sends the stream path to the radio service instead of Icecast. Put the stream-path rule (e.g. <code>/radio</code>) before the catch-all root rule and set <code>RADIO_PUBLIC_STREAM_URL</code> to the public stream URL.</td>
+                </tr>
+                <tr>
+                  <td><code>/broadcast</code> returns <code>404</code></td>
+                  <td><code>radio.enabled</code> or <code>radio.live_dj</code> is off. Check <code>/api/features</code>.</td>
+                </tr>
+                <tr>
+                  <td>Browser broadcast fails to start or errors mid-stream</td>
+                  <td>Wrong password, unsupported MediaRecorder MIME type, page backgrounded/screen asleep, or microphone permission denied. Repeated failures are rate-limited (5 per 60 s) — wait before retrying. The page needs a secure context (HTTPS or localhost).</td>
+                </tr>
+                <tr>
+                  <td>Icecast source client (B.U.T.T) cannot connect to port 8005</td>
+                  <td>Use server type Icecast2, port <code>RADIO_LIVE_HOST_PORT</code>, mount <code>/&lt;RADIO_LIVE_MOUNT&gt;</code>, user <code>RADIO_LIVE_USER</code>, password <code>RADIO_LIVE_PASSWORD</code>; ensure <code>radio.live_dj</code> is on and Liquidsoap is running.</td>
+                </tr>
+                <tr>
+                  <td><code>POST /api/refresh</code> returns <code>403</code> or <code>401</code></td>
+                  <td><code>403</code>: <code>RADIO_CONTROL_TOKEN</code> is empty, starts with <code>change-me-</code>, or does not match the <code>X-Radio-Control-Token</code> header. <code>401</code>: header missing. Set a random token and redeploy.</td>
+                </tr>
+                <tr>
+                  <td>Ingest ready returns <code>503</code> with <code>yt_dlp: false</code> and/or <code>ffmpeg: false</code></td>
+                  <td>The tool check (<code>yt-dlp --version</code>, <code>ffmpeg -version</code>) failed. Rebuild the ingest image; both tools must be on <code>PATH</code>.</td>
+                </tr>
+                <tr>
+                  <td>Ingest submit returns <code>400</code>, <code>429</code>, or a job ends <code>failed</code></td>
+                  <td><code>400</code>: missing ownership/personal-use confirmation or empty channel input. <code>429</code>: active jobs reached <code>INGEST_MAX_JOBS</code>. Job <code>failed</code> with <code>error: "timeout"</code>: exceeded <code>INGEST_TIMEOUT_SEC</code>; other failures show the job's stderr tail in the UI/job JSON.</td>
+                </tr>
+                <tr>
+                  <td>AirPlay or Spotify device not discovered; Snapweb unreachable</td>
+                  <td>The snapcast service uses host networking and must run on a Linux Docker host on the same LAN as the client; check ports <code>1780</code>, <code>1704</code>, <code>1705</code> and AirPlay ports are not blocked. Spotify Connect needs Spotify Premium. Not supported reliably under Docker Desktop on Windows.</td>
+                </tr>
+                <tr>
+                  <td>Navidrome shows no music</td>
+                  <td>Check <code>/ping</code> on port 4533, confirm <code>HOST_NAVIDROME_DATA</code> and <code>HOST_MUSIC_PATH</code> are mapped and readable, and wait for <code>ND_SCANSCHEDULE</code> or trigger a scan in Navidrome.</td>
+                </tr>
+                <tr>
+                  <td>Station name, live password or Icecast password change did not apply</td>
+                  <td>There is no admin UI. Update the environment and restart/redeploy so the radio service regenerates <code>liquidsoap.liq</code> and Liquidsoap reloads it.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <a class="footer-brand" href="index.html">
+        <img src="assets/diya.svg" alt="" width="22" height="22">
+        <span>muRooDio</span>
+      </a>
+      <span>Self-hosted multiroom audio and internet radio · MIT License © muRooDio contributors</span>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="guide.html">Guide</a>
+        <a href="tech.html">Tech notes</a>
+        <a href="credits.html">Credits</a>
+        <a href="https://github.com/githubphadnis/muRooDio/issues">Feedback</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

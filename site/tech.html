@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Technical notes — muRooDio</title>
+  <meta name="description" content="muRooDio technical notes: service architecture, data flow, HTTP and WebSocket endpoints, health semantics, broadcast relay, media formats, feature flag model, development and test stack, repository structure and limits.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="index.html" aria-label="muRooDio home">
+        <img class="brand-mark" src="assets/diya.svg" alt="" width="36" height="36">
+        <span class="brand-word">muRooDio</span>
+      </a>
+      <nav class="site-nav" aria-label="Site">
+        <a href="index.html">Home</a>
+        <a href="guide.html">Operator guide</a>
+        <a href="tech.html" aria-current="page">Tech notes</a>
+        <a href="credits.html">Credits</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="page">
+    <div class="page-head">
+      <p class="kicker"><span class="diamond" aria-hidden="true"></span>Technical notes</p>
+      <h1>How muRooDio is put together</h1>
+      <p class="lede">Six services, two custom FastAPI applications, a shared feature-flag engine and
+        a generated Liquidsoap pipeline. Everything below is taken from the repository code and
+        configuration.</p>
+    </div>
+
+    <div class="doc-layout">
+      <nav class="toc" aria-label="On this page">
+        <p class="toc-title">On this page</p>
+        <a href="#services">Services</a>
+        <a href="#data-flow">Data flow</a>
+        <a href="#endpoints">Endpoints</a>
+        <a href="#health">Health semantics</a>
+        <a href="#broadcast">Broadcast relay</a>
+        <a href="#generated">Generated runtime files</a>
+        <a href="#media">Media formats</a>
+        <a href="#config-model">Config and flag model</a>
+        <a href="#dev">Dev, test and CI</a>
+        <a href="#repo">Repo structure</a>
+        <a href="#limits">Limits</a>
+      </nav>
+
+      <div class="doc">
+        <section class="doc-section" id="services" aria-labelledby="services-heading">
+          <h2 id="services-heading">Services and responsibilities</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th scope="col">Compose service</th><th scope="col">Image / build</th><th scope="col">Responsibility</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>snapcast</code></td>
+                  <td><code>snapcast/Dockerfile</code> (from <code>librespot-shairport-snapserver</code>; copies <code>config/snapserver.conf</code>)</td>
+                  <td>Snapserver + shairport-sync + librespot. Host network; Snapweb <code>:1780</code>, stream <code>:1704</code>, TCP <code>:1705</code>, AirPlay <code>:5000</code>/<code>:7000</code>. Sample format <code>44100:16:2</code>; librespot cache on a named volume.</td>
+                </tr>
+                <tr>
+                  <td><code>navidrome</code></td>
+                  <td><code>deluan/navidrome:latest</code></td>
+                  <td>Music library UI/API. Reads <code>/music</code>, stores data in <code>/data</code>. Ping: <code>GET /ping</code> → <code>pong</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>ingest</code></td>
+                  <td><code>ingest/Dockerfile</code> — Python 3.12-slim-bookworm, ffmpeg, yt-dlp pinned (version + SHA-256 build args)</td>
+                  <td>FastAPI + Jinja2 operator UI and API. Ownership-gated channel download, MP3 conversion, loudnorm, filename scrub, job JSON state.</td>
+                </tr>
+                <tr>
+                  <td><code>icecast</code></td>
+                  <td><code>infiniteproject/icecast:latest</code></td>
+                  <td>Listener stream endpoint (container port 8000, host <code>ICECAST_HOST_PORT</code>). Mount <code>/radio</code> (set by <code>RADIO_ICECAST_MOUNT</code>). Status JSON at <code>/status-json.xsl</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>radio</code></td>
+                  <td><code>radio/Dockerfile</code> — Python 3.12-slim-bookworm + ffmpeg</td>
+                  <td>FastAPI + Jinja2: library/jingles scan, deterministic playout builder, Liquidsoap script renderer, listener page/player, JSON API, <code>/broadcast</code> page and WebSocket relay.</td>
+                </tr>
+                <tr>
+                  <td><code>liquidsoap</code></td>
+                  <td><code>savonet/liquidsoap:v2.4.x-latest</code></td>
+                  <td>Runs the generated <code>/data/radio/liquidsoap.liq</code>: automation playlist + optional Harbor live input → MP3 128 kbps → Icecast. Starts after <code>radio</code> is healthy.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="note">The radio container does not run Liquidsoap or Icecast itself; it only scans
+            files, renders configuration and serves HTTP/WebSocket traffic. Liquidsoap reads the same
+            music roots read-only and executes the rendered script.</p>
+        </section>
+
+        <section class="doc-section" id="data-flow" aria-labelledby="flow-heading">
+          <h2 id="flow-heading">Data flow</h2>
+          <div class="flow" role="group" aria-label="Data flow between services">
+            <div class="flow-row">
+              <span class="flow-node">Music dirs (local / NAS)</span>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <span class="flow-node">radio scanner</span>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <span class="flow-node">playlist.m3u + liquidsoap.liq</span>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <span class="flow-node is-accent">liquidsoap</span>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <span class="flow-node">icecast :8001/radio</span>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <span class="flow-node">listeners</span>
+            </div>
+            <p class="flow-label">Automation path. Radio mounts music read-only and writes generated files to <code>/data/radio</code>; Liquidsoap mounts the same music read-only and the generated files read-only.</p>
+            <div class="flow-row">
+              <span class="flow-node">browser /broadcast</span>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <span class="flow-node">WS /broadcast/ws</span>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <span class="flow-node">radio + ffmpeg</span>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <span class="flow-node">Harbor /live :8005</span>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <span class="flow-node is-accent">liquidsoap</span>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <span class="flow-node">icecast</span>
+            </div>
+            <p class="flow-label">Live path. An Icecast source client can connect to the same Harbor port directly. Liquidsoap falls back with <code>track_sensitive=false</code>, so live audio takes over immediately and automation resumes on disconnect.</p>
+            <div class="flow-row">
+              <span class="flow-node">owned YouTube channel</span>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <span class="flow-node">ingest (ownership gate)</span>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <span class="flow-node">/music/youtube</span>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <span class="flow-node">radio scan + navidrome</span>
+            </div>
+            <div class="flow-row">
+              <span class="flow-node">music dirs</span>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <span class="flow-node">navidrome</span>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <span class="flow-node">library UI/API :4533</span>
+            </div>
+            <div class="flow-row">
+              <span class="flow-node">LAN devices</span>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <span class="flow-node is-accent">snapcast</span>
+              <span class="flow-arrow" aria-hidden="true">←</span>
+              <span class="flow-node">AirPlay (shairport-sync) / Spotify Connect (librespot)</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="doc-section" id="endpoints" aria-labelledby="endpoints-heading">
+          <h2 id="endpoints-heading">Endpoints</h2>
+          <h3>Radio service (default <code>:8091</code>)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th scope="col">Method and path</th><th scope="col">Behavior</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>GET /</code></td><td>Listener page/player. Shows tracks, jingles, up to <code>min(RADIO_TRACK_COUNT, 12)</code> queue items, live-DJ section when <code>radio.live_dj</code> is on. HTTP 404 when <code>radio.enabled</code> is off.</td></tr>
+                <tr><td><code>GET /broadcast</code></td><td>Browser broadcaster page ("On-Air Lamp" desk). 404 when <code>radio.enabled</code> or <code>radio.live_dj</code> is off. Never embeds secrets.</td></tr>
+                <tr><td><code>WS /broadcast/ws</code></td><td>Same-origin relay: authenticates start message, pipes mic audio through <code>ffmpeg</code> to Harbor. Flag-gated; rate-limits failed attempts (5 per 60 s per client).</td></tr>
+                <tr><td><code>GET /health/live</code></td><td><code>{"status":"ok"}</code> when the process is up.</td></tr>
+                <tr><td><code>GET /health/ready</code></td><td><code>200</code> when config loaded, <code>radio.enabled</code> on, at least one library root exists, tracks &gt; 0, playlist and script written, and live password configured (when live DJ is on). Otherwise <code>503</code> <code>status: degraded</code> or <code>disabled</code>, with a <code>hint</code> and a <code>library_dirs</code> map.</td></tr>
+                <tr><td><code>GET /api/station</code></td><td>Station name/description, track and jingle counts, jingle cadence, Icecast mount/port, public stream URL, live input port/mount/user and <code>password_configured</code> (no passwords), evaluated feature flags.</td></tr>
+                <tr><td><code>GET /api/now-playing</code></td><td>Queries Icecast <code>/status-json.xsl</code> (1.5 s timeout): <code>online</code>, <code>reachable</code>, <code>listeners</code>, <code>title</code>, <code>artist</code>, <code>server_name</code>, plus station name, mount, public stream URL and flags. <code>reachable: false</code> when Icecast is unreachable.</td></tr>
+                <tr><td><code>GET /api/playout?track_count=&amp;seed=</code></td><td>Deterministic preview of the interleaved tracks + jingles (<code>track_count</code> 1–500, <code>seed</code> integer, default 0). Includes the station summary and <code>items</code> with <code>kind</code>, <code>name</code>, <code>title</code>, <code>path</code>.</td></tr>
+                <tr><td><code>GET /api/features</code></td><td><code>describe_features()</code>: <code>plan</code>, <code>user</code>, <code>flags</code>, <code>config_loaded</code>, optional <code>config_error</code>.</td></tr>
+                <tr><td><code>POST /api/refresh?seed=</code></td><td>Requires <code>X-Radio-Control-Token</code> matching <code>RADIO_CONTROL_TOKEN</code>. Rescans library/jingles and rewrites <code>playlist.m3u</code> and <code>liquidsoap.liq</code>. <code>401</code> missing header, <code>403</code> disabled/invalid token.</td></tr>
+                <tr><td><code>GET /playlist.m3u</code></td><td>Generated M3U playlist (<code>audio/x-mpegurl</code>); regenerates first if the file is missing.</td></tr>
+                <tr><td><code>GET /static/…</code></td><td>App CSS, JS and icons with content-hash <code>?v=</code> cache busting.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Ingest service (default <code>:8092</code>)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th scope="col">Method and path</th><th scope="col">Behavior</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>GET /</code></td><td>Operator UI: channel input, ownership checkbox, job list. 404 when <code>ingest.enabled</code> is off.</td></tr>
+                <tr><td><code>POST /ingest</code></td><td>HTML form handler: validates ownership checkbox, queues job, redirects <code>303</code> to <code>/</code>, or re-renders with an error.</td></tr>
+                <tr><td><code>POST /api/ingest</code></td><td>Form fields <code>channel</code> and <code>ownership_confirmed</code> (<code>1</code>/<code>true</code>/<code>on</code>/<code>yes</code>). <code>400</code> without confirmation or empty input, <code>429</code> when <code>INGEST_MAX_JOBS</code> is reached. Returns <code>{"job": …}</code>.</td></tr>
+                <tr><td><code>GET /api/jobs</code>, <code>GET /api/jobs/{job_id}</code></td><td>Recent job records (up to 50, newest first) and one job by ID (<code>404</code> if unknown).</td></tr>
+                <tr><td><code>GET /health/live</code></td><td><code>{"status":"ok"}</code>.</td></tr>
+                <tr><td><code>GET /health/ready</code></td><td><code>200</code> <code>{"status":"ok","yt_dlp":true,"ffmpeg":true}</code>; <code>503</code> <code>status: degraded</code> if either tool check fails; <code>503</code> if config missing or feature disabled.</td></tr>
+                <tr><td><code>GET /api/features</code></td><td>Same feature summary as radio.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="note">Third-party endpoints: Navidrome <code>GET /ping</code> → <code>pong</code>,
+            Icecast <code>GET /radio</code> (stream) and <code>GET /status-json.xsl</code> (status),
+            Snapweb <code>GET :1780/</code>, Snapcast stream <code>:1704</code> and TCP
+            <code>:1705</code>, Liquidsoap Harbor <code>:8005</code>.</p>
+        </section>
+
+        <section class="doc-section" id="health" aria-labelledby="health-heading">
+          <h2 id="health-heading">Health semantics</h2>
+          <ul>
+            <li><strong>Liveness</strong> (<code>/health/live</code>) only proves the FastAPI process
+              is running; it stays <code>200</code> even when flags are disabled or config is
+              broken.</li>
+            <li><strong>Readiness</strong> (<code>/health/ready</code>) is the operator signal:
+              <ul>
+                <li><code>503</code> with <code>error: "feature config unavailable"</code> and
+                  <code>config_loaded: false</code> — feature config missing or invalid (fail closed).</li>
+                <li><code>503</code> with <code>{"status":"disabled","feature":"…"}</code> — the
+                  app's feature flag evaluated off.</li>
+                <li>Radio only: <code>503</code> <code>status: degraded</code> when no library root
+                  exists, zero tracks, playlist/script not written, or live password empty/placeholder
+                  while <code>radio.live_dj</code> is on.</li>
+                <li>Ingest only: <code>503</code> <code>status: degraded</code> with
+                  <code>yt_dlp</code>/<code>ffmpeg</code> booleans when a tool is missing.</li>
+              </ul>
+            </li>
+            <li>The radio readiness response includes <code>library_dirs</code> (per-root
+              existence), <code>tracks</code>, <code>jingles</code>, <code>playlist_written</code>,
+              <code>liquidsoap_script_written</code>, <code>jingle_every</code> and
+              <code>live_password_configured</code>.</li>
+          </ul>
+        </section>
+
+        <section class="doc-section" id="broadcast" aria-labelledby="broadcast-heading">
+          <h2 id="broadcast-heading">Browser broadcast relay</h2>
+          <ol>
+            <li>The browser captures the microphone with <code>getUserMedia</code> and
+              <code>MediaRecorder</code> and opens a same-origin WebSocket to
+              <code>/broadcast/ws</code>.</li>
+            <li>The first text message within 10 s must be JSON with
+              <code>{"type":"start","password":"…","mimeType":"audio/webm"}</code> (or
+              <code>audio/ogg</code>, <code>audio/mp4</code>; parameters after <code>;</code> are
+              ignored).</li>
+            <li>The server checks <code>radio.enabled</code>, <code>radio.live_dj</code>, the
+              per-client failure limit (5 attempts / 60 s; client key from forwarding headers or
+              socket address), that <code>RADIO_LIVE_PASSWORD</code> is configured (non-empty, not
+              <code>change-me-*</code>), and compares the password in constant time.</li>
+            <li>On success the server spawns <code>ffmpeg</code> reading the browser container from
+              stdin (<code>-f webm|ogg|mp4 -i pipe:0</code>), encodes
+              <code>libmp3lame</code> 128 kbps, 44100 Hz, 2 channels, and writes to
+              <code>icecast://&lt;user&gt;:&lt;password&gt;@&lt;RADIO_LIVE_HOST&gt;:&lt;RADIO_LIVE_PORT&gt;/&lt;RADIO_LIVE_MOUNT&gt;</code>.</li>
+            <li>The server sends <code>{"type":"ready"}</code>; binary WebSocket frames are piped to
+              ffmpeg stdin until a text frame or disconnect. Errors are returned as
+              <code>{"type":"error","message":"…"}</code> and the socket closes with code 1008.
+              ffmpeg stderr is collected (last 20 lines), password-redacted and logged on abnormal
+              exit.</li>
+          </ol>
+          <p class="note">Note: the password appears in the ffmpeg process arguments inside the
+            radio container. Keep the host single-tenant.</p>
+        </section>
+
+        <section class="doc-section" id="generated" aria-labelledby="generated-heading">
+          <h2 id="generated-heading">Generated runtime files and Liquidsoap script</h2>
+          <ul>
+            <li>The radio service writes two files atomically (temp file in the same directory, mode
+              <code>0644</code>, then replace) into <code>RADIO_DATA_DIR</code> (default
+              <code>/data/radio</code>), shared as a named volume with Liquidsoap read-only:
+              <ul>
+                <li><code>playlist.m3u</code> — <code>#EXTM3U</code> plus one absolute path per
+                  playout item (tracks and jingles in order).</li>
+                <li><code>liquidsoap.liq</code> — generated script. With live DJ on:
+                  <code>settings.harbor.bind_addrs := ["0.0.0.0"]</code>,
+                  <code>live = input.harbor(mount, port, password, user, buffer=0.5)</code>,
+                  <code>automation = playlist(playlist_path)</code>,
+                  <code>radio = mksafe(fallback(track_sensitive=false, [live, automation]))</code>.
+                  With live DJ off: <code>radio = mksafe(automation)</code>. Output is
+                  <code>output.icecast(%mp3(bitrate=128), host, port, password=ICECAST_SOURCE_PASSWORD,
+                  user="source", mount, name=station_name, description=station_description, radio)</code>.</li>
+              </ul>
+            </li>
+            <li>Both files are regenerated on every radio startup (when <code>radio.enabled</code>) and
+              on <code>POST /api/refresh</code>. Liquidsoap reads the script at startup, so restart it
+              after regenerating with changed settings.</li>
+            <li><code>liquidsoap.liq</code> contains configured passwords (<code>ICECAST_SOURCE_PASSWORD</code>
+              and <code>RADIO_LIVE_PASSWORD</code>). Never commit it or share the volume; the script
+              header itself says not to edit by hand.</li>
+          </ul>
+        </section>
+
+        <section class="doc-section" id="media" aria-labelledby="media-heading">
+          <h2 id="media-heading">Media formats</h2>
+          <ul>
+            <li><strong>Library and jingles:</strong> <code>.mp3 .opus .ogg .flac .m4a .aac .wav
+              .mp4 .m4v .webm .mkv .mov</code> (case-insensitive extension match). Files are scanned
+              recursively, sorted case-insensitively, deduplicated by path and excluded under the
+              jingles directory.</li>
+            <li><strong>M3U playlists</strong> (jingle playlist or generated playlist): UTF-8 with
+              BOM tolerated, blank lines and <code>#</code> comments skipped; relative entries
+              resolve against the playlist folder; only existing supported files are kept.</li>
+            <li><strong>Stream output:</strong> Liquidsoap → Icecast is MP3 128 kbps; the browser
+              relay also outputs MP3 128 kbps stereo 44.1 kHz.</li>
+            <li><strong>Ingest output:</strong> MP3 (yt-dlp <code>--audio-format mp3
+              --audio-quality 0</code>) post-processed with ffmpeg loudnorm
+              <code>I=-16:TP=-1.5:LRA=11</code>, filename-restricted.</li>
+          </ul>
+        </section>
+
+        <section class="doc-section" id="config-model" aria-labelledby="config-heading">
+          <h2 id="config-heading">Configuration and feature flag model</h2>
+          <ul>
+            <li><strong>Environment-first:</strong> both FastAPI apps read settings from environment
+              variables at request/startup time (radio settings are loaded from env per request
+              handler and at startup). No database or admin settings store exists.</li>
+            <li><strong>Shared rule engine</strong> (<code>common/feature_flags.py</code>) is used by
+              both apps. It reads <code>config/features.json</code> from
+              <code>/app/config/features.json</code> (baked into both images) or
+              <code>MUROODIO_FEATURES_FILE</code> when set.</li>
+            <li><strong>Context:</strong> <code>MUROODIO_PLAN</code> (default <code>selfhosted</code>)
+              and <code>MUROODIO_USER</code> (default <code>local</code>), trimmed and
+              case-insensitive.</li>
+            <li><strong>Rules:</strong> each flag has <code>default</code> (boolean),
+              <code>rules</code> (list of <code>{"when": {...}, "enabled": bool}</code>) and an
+              optional <code>description</code>. Every key in <code>when</code> must match the context
+              (string or list of strings); rules evaluate in order and the last match wins.</li>
+            <li><strong>Fail closed:</strong> if the config file is missing, unreadable, invalid
+              JSON, lacks a <code>flags</code> object, or a flag spec has a non-boolean default / bad
+              rule list / non-text description, every flag becomes <code>false</code>,
+              <code>config_loaded</code> is <code>false</code> and the error is surfaced in
+              <code>config_error</code>. Built-in flag names: <code>ingest.enabled</code>,
+              <code>radio.enabled</code>, <code>radio.live_dj</code>, <code>radio.jingles</code>.</li>
+            <li><strong>Shipped rules:</strong> each flag defaults to <code>true</code> and has one
+              rule that disables it when <code>plan = disabled</code> (the kill switch). Additional
+              plan/user rules can be added to the same file.</li>
+            <li><strong>Effects:</strong> off flags return <code>404 Feature disabled: &lt;flag&gt;</code>
+              on gated routes, make readiness return <code>503</code> disabled, skip the initial
+              playout render (<code>radio.enabled</code>), omit Harbor from the generated script and
+              <code>/broadcast</code> (<code>radio.live_dj</code>), and disable jingle selection
+              (<code>radio.jingles</code>).</li>
+            <li><strong>Static branding config:</strong> <code>config/snapserver.conf</code> is copied
+              into the snapcast image at build time; feature config is copied into the radio/ingest
+              images at build time.</li>
+          </ul>
+        </section>
+
+        <section class="doc-section" id="dev" aria-labelledby="dev-heading">
+          <h2 id="dev-heading">Development, tests and CI</h2>
+          <ul>
+            <li><strong>Python dependencies:</strong> both apps use FastAPI 0.116.1, Uvicorn 0.35.0
+              (standard extras), Jinja2 3.1.6, python-multipart 0.0.20 and httpx 0.28.1; dev adds
+              pytest 8.4.2 (<code>requirements-dev.txt</code>).</li>
+            <li><strong>Local test flow:</strong>
+              <pre><code>python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.venv\Scripts\python.exe -m pytest -q</code></pre>
+              Pytest discovers <code>tests/</code>, <code>ingest/tests/</code> and
+              <code>radio/tests/</code> from the repository root. The suites cover the playout engine
+              (multi-root and video-container scan, deterministic playout, M3U ordering, Liquidsoap
+              rendering), the listener page and static asset contract (no external assets,
+              landmarks, empty/error states), ingest ownership gate and job/tool/timeout behavior,
+              feature flags (on/off, plan rules, fail-closed config), refresh control-token auth, and
+              the broadcast relay (auth, rate limit, MIME mapping, ffmpeg command).</li>
+            <li><strong>Deterministic verification gate:</strong>
+              <code>python %USERPROFILE%/.config/opencode/oc-baseline/verify.py --json --keep-going</code>
+              from the repo root runs Python syntax checks and the pytest suite (two steps).</li>
+            <li><strong>GitHub Actions</strong> (<code>.github/workflows/radio-docker-publish.yml</code>):
+              on pushes to <code>master</code>/<code>main</code> touching <code>radio/**</code>,
+              <code>ingest/**</code>, <code>snapcast/**</code>, <code>common/**</code>,
+              <code>config/**</code>, <code>tests/**</code>, <code>conftest.py</code>,
+              <code>requirements-dev.txt</code> or the workflow (plus manual dispatch), it runs
+              <code>pytest -q</code> and then builds and pushes the radio, ingest and snapcast images
+              to GHCR.</li>
+            <li><strong>GitHub Pages</strong> (<code>.github/workflows/pages.yml</code>): on pushes to
+              <code>master</code>/<code>main</code> affecting <code>site/**</code> (or manual
+              dispatch), uploads <code>site/</code> and deploys it with GitHub Pages actions.</li>
+            <li><strong>Smoke helper:</strong> <code>./scripts/smoke-health.sh &lt;host&gt;</code>
+              probes ingest live/ready, radio live/ready, Navidrome ping, then prints Snapweb and
+              stream HTTP status.</li>
+          </ul>
+        </section>
+
+        <section class="doc-section" id="repo" aria-labelledby="repo-heading">
+          <h2 id="repo-heading">Repository structure</h2>
+          <pre><code>.
+├── radio/
+│   ├── Dockerfile            # Python 3.12 + ffmpeg; runs uvicorn on :8091
+│   ├── radio_app/
+│   │   ├── main.py           # settings, routes, WebSocket relay, scans, regenerate()
+│   │   ├── engine.py         # media scan, M3U, playout builder, Liquidsoap renderer
+│   │   ├── broadcast.py      # MIME map, ffmpeg command, WebSocket audio piping
+│   │   ├── templates/        # index.html (listener), broadcast.html (live desk)
+│   │   └── static/           # style.css, broadcast.css, app.js, broadcast.js, icons
+│   └── tests/
+├── ingest/
+│   ├── Dockerfile            # Python 3.12 + ffmpeg + pinned yt-dlp
+│   ├── app/main.py           # gated ingest UI/API, yt-dlp job runner, scrub
+│   ├── app/templates/        # operator page
+│   ├── app/static/           # styles and icons
+│   └── tests/
+├── common/
+│   ├── feature_flags.py      # shared rule engine (config + context -> flags)
+│   └── assets.py             # content-hash cache-busting token
+├── config/
+│   ├── features.json         # flag definitions and rules (baked into images)
+│   └── snapserver.conf       # Snapcast config (baked into snapcast image)
+├── snapcast/Dockerfile
+├── docker-compose.yml
+├── site/                     # this static site (index, guide, tech, credits)
+├── tests/                    # shared tests (feature flags)
+├── scripts/smoke-health.sh
+├── .github/workflows/        # image publish + Pages deploy
+├── .env.example              # documented environment names
+├── DESIGN.md                 # visual system
+└── LICENSE                   # MIT</code></pre>
+        </section>
+
+        <section class="doc-section" id="limits" aria-labelledby="limits-heading">
+          <h2 id="limits-heading">Technical limits</h2>
+          <ul>
+            <li>Single Icecast mount and single station identity per deployment.</li>
+            <li>Playout is rebuilt as a linear M3U with deterministic shuffle and fixed jingle
+              cadence; there is no scheduler, rotation weights, per-day programming or stored
+              playback history.</li>
+            <li>Scanning is a recursive filesystem walk cached in process memory
+              (<code>RADIO_SCAN_CACHE_SECONDS</code>); it is not an indexed database. Large network
+              libraries make the first scan slow.</li>
+            <li>The broadcast relay is one ffmpeg subprocess per active WebSocket; the failure
+              limiter is in-memory and resets on restart.</li>
+            <li>Ingest runs one subprocess per job (bounded by <code>INGEST_MAX_JOBS</code>) and
+              writes JSON files per job; it is not a queue service.</li>
+            <li>Feature flags and Snapcast configuration are baked into images; the only runtime
+              override points are environment variables and <code>MUROODIO_FEATURES_FILE</code>.</li>
+            <li>No application-level user accounts on radio, ingest or broadcast; network/reverse
+              proxy controls access.</li>
+          </ul>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <a class="footer-brand" href="index.html">
+        <img src="assets/diya.svg" alt="" width="22" height="22">
+        <span>muRooDio</span>
+      </a>
+      <span>Self-hosted multiroom audio and internet radio · MIT License © muRooDio contributors</span>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="guide.html">Guide</a>
+        <a href="tech.html">Tech notes</a>
+        <a href="credits.html">Credits</a>
+        <a href="https://github.com/githubphadnis/muRooDio/issues">Feedback</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

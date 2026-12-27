@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>About, credits and license — muRooDio</title>
+  <meta name="description" content="About muRooDio: a self-hosted multiroom audio and internet radio product. Third-party acknowledgements, MIT license and feedback link.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="index.html" aria-label="muRooDio home">
+        <img class="brand-mark" src="assets/diya.svg" alt="" width="36" height="36">
+        <span class="brand-word">muRooDio</span>
+      </a>
+      <nav class="site-nav" aria-label="Site">
+        <a href="index.html">Home</a>
+        <a href="guide.html">Operator guide</a>
+        <a href="tech.html">Tech notes</a>
+        <a href="credits.html" aria-current="page">Credits</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="page">
+    <section class="credit-hero" aria-labelledby="about-heading">
+      <div class="page-head">
+        <p class="kicker"><span class="diamond" aria-hidden="true"></span>About · credits · license</p>
+        <h1 id="about-heading">About muRooDio</h1>
+        <p class="lede">muRooDio is an open-source, self-hosted product for multiroom audio and
+          internet radio. It is software you run on your own hardware — not a radio station and not
+          a hosted service.</p>
+      </div>
+      <div class="credit-emblem">
+        <img src="assets/mandala.svg" alt="muRooDio medallion emblem" width="220" height="220">
+      </div>
+    </section>
+
+    <section class="doc-section" aria-labelledby="product-heading">
+      <h2 id="product-heading">What the product is</h2>
+      <p>muRooDio combines synchronized multiroom playback (Snapcast with AirPlay and Spotify
+        Connect sources), a Navidrome music library, and a complete internet radio pipeline: a
+        planner that scans your library and jingles, a Liquidsoap automation script streamed to
+        Icecast, a listener player, a browser broadcaster and Harbor live input, plus an
+        ownership-gated channel ingest tool and rule-based feature flags.</p>
+      <p>It ships no music, no station identity and no hosting. Each operator maps their own
+        library and provides their own storage, container host, secrets, network and backups.</p>
+      <div class="callout">
+        <strong>Station name, description and branding belong to the operator.</strong> Any operator
+        can run a station with its own name and visual identity. A themed station deployment is
+        only one implementation of the product, not its product direction or default identity.
+      </div>
+      <dl class="meta-list" aria-label="Project facts">
+        <div>
+          <dt>License</dt>
+          <dd>MIT License © muRooDio contributors</dd>
+        </div>
+        <div>
+          <dt>Distribution</dt>
+          <dd>Source repository, container images, static GitHub Pages site</dd>
+        </div>
+        <div>
+          <dt>Feedback</dt>
+          <dd><a href="https://github.com/githubphadnis/muRooDio/issues">GitHub issues</a></dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="doc-section" aria-labelledby="stack-heading">
+      <h2 id="stack-heading">Third-party acknowledgements</h2>
+      <p>muRooDio builds on these open-source projects and images. They are acknowledged here as
+        dependencies; muRooDio is not affiliated with or endorsed by them.</p>
+      <ul class="credits-list">
+        <li>
+          <span class="credit-name">Snapcast</span>
+          <span class="credit-role">Synchronized multiroom audio server and clients (Snapserver, Snapweb, Snapclient).</span>
+        </li>
+        <li>
+          <span class="credit-name">shairport-sync</span>
+          <span class="credit-role">AirPlay audio receiver used as a Snapcast meta-source.</span>
+        </li>
+        <li>
+          <span class="credit-name">librespot</span>
+          <span class="credit-role">Spotify Connect client used as a Snapcast meta-source (Spotify Premium required).</span>
+        </li>
+        <li>
+          <span class="credit-name">librespot-shairport-snapserver image</span>
+          <span class="credit-role">Combined Snapcast + shairport-sync + librespot base image (by yubiuser).</span>
+        </li>
+        <li>
+          <span class="credit-name">Navidrome</span>
+          <span class="credit-role">Self-hosted music library and streaming server (deluan/navidrome image).</span>
+        </li>
+        <li>
+          <span class="credit-name">Icecast</span>
+          <span class="credit-role">Streaming media server that serves the radio mount (infiniteproject/icecast image).</span>
+        </li>
+        <li>
+          <span class="credit-name">Liquidsoap</span>
+          <span class="credit-role">Audio stream automation and live Harbor input (savonet/liquidsoap image), rendering the MP3 stream to Icecast.</span>
+        </li>
+        <li>
+          <span class="credit-name">FFmpeg</span>
+          <span class="credit-role">Audio decoding, loudness normalization in ingest, and MP3 transcoding in the browser broadcast relay.</span>
+        </li>
+        <li>
+          <span class="credit-name">yt-dlp</span>
+          <span class="credit-role">Channel download engine behind the gated ingest service (pinned release in the ingest image).</span>
+        </li>
+        <li>
+          <span class="credit-name">FastAPI</span>
+          <span class="credit-role">Web framework for the radio and ingest services.</span>
+        </li>
+        <li>
+          <span class="credit-name">Uvicorn</span>
+          <span class="credit-role">ASGI server that runs both FastAPI applications.</span>
+        </li>
+        <li>
+          <span class="credit-name">Jinja2</span>
+          <span class="credit-role">Server-side HTML templates for the listener page, broadcaster desk and ingest UI.</span>
+        </li>
+        <li>
+          <span class="credit-name">httpx</span>
+          <span class="credit-role">HTTP client used by the radio service to query Icecast status.</span>
+        </li>
+        <li>
+          <span class="credit-name">python-multipart</span>
+          <span class="credit-role">Form parsing for the ingest form and API.</span>
+        </li>
+        <li>
+          <span class="credit-name">Playwright, pytest</span>
+          <span class="credit-role">Browser verification tooling and Python test runner used during development.</span>
+        </li>
+      </ul>
+    </section>
+
+    <section class="doc-section" aria-labelledby="license-heading">
+      <h2 id="license-heading">License</h2>
+      <p>muRooDio is released under the <strong>MIT License</strong>, copyright
+        <strong>muRooDio contributors</strong>. The full text is in the repository's
+        <code>LICENSE</code> file. Third-party components remain under their own licenses; review
+        them before redistributing images.</p>
+      <pre><code>MIT License
+
+Copyright (c) 2026 muRooDio contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</code></pre>
+    </section>
+
+    <section class="doc-section" aria-labelledby="feedback-heading">
+      <h2 id="feedback-heading">Feedback and issues</h2>
+      <p>Bug reports, questions and feature requests go to
+        <a href="https://github.com/githubphadnis/muRooDio/issues">github.com/githubphadnis/muRooDio/issues</a>.
+        Never paste passwords, tokens or private host details into an issue.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="guide.html">Operator guide</a>
+        <a class="btn btn-secondary" href="tech.html">Technical notes</a>
+        <a class="btn btn-secondary" href="index.html">Home</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <a class="footer-brand" href="index.html">
+        <img src="assets/diya.svg" alt="" width="22" height="22">
+        <span>muRooDio</span>
+      </a>
+      <span>Self-hosted multiroom audio and internet radio · MIT License © muRooDio contributors</span>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="guide.html">Guide</a>
+        <a href="tech.html">Tech notes</a>
+        <a href="credits.html">Credits</a>
+        <a href="https://github.com/githubphadnis/muRooDio/issues">Feedback</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

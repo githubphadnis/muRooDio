@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="muRooDio medallion emblem">
+  <defs>
+    <linearGradient id="md-band" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ca6b39"/>
+      <stop offset=".5" stop-color="#b4532a"/>
+      <stop offset="1" stop-color="#9a401d"/>
+    </linearGradient>
+    <linearGradient id="md-leaf" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e0a06b"/>
+      <stop offset="1" stop-color="#b4552c"/>
+    </linearGradient>
+    <radialGradient id="md-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#f7d9a6" stop-opacity=".34"/>
+      <stop offset=".6" stop-color="#f7d9a6" stop-opacity=".1"/>
+      <stop offset="1" stop-color="#f7d9a6" stop-opacity="0"/>
+    </radialGradient>
+    <g id="md-petal">
+      <path d="M182 80C181.4 58 188.6 42 200 42C211.4 42 218.6 58 218 80C208.6 83.6 191.4 83.6 182 80Z" fill="#f9e8ce" stroke="#c08a4c" stroke-width="1.1"/>
+      <path d="M200 50C207.4 57.6 208.6 68.2 200 75.6C191.4 68.2 192.6 57.6 200 50Z" fill="url(#md-leaf)" stroke="#8f4a24" stroke-width=".8"/>
+      <path d="M200 54.5V71.5" fill="none" stroke="#f8e5c4" stroke-width=".9" stroke-linecap="round" opacity=".7"/>
+    </g>
+    <g id="md-gem">
+      <path d="M200 55.5L203.4 61.5L200 67.5L196.6 61.5Z" fill="#c08a4c" stroke="#8f4a24" stroke-width=".5"/>
+      <circle cx="200" cy="47" r="1.5" fill="#b4693a"/>
+      <circle cx="200" cy="76" r="1.5" fill="#b4693a"/>
+    </g>
+  </defs>
+  <circle cx="200" cy="200" r="195" fill="none" stroke="#c08a4c" stroke-width="1.2" opacity=".82"/>
+  <circle cx="200" cy="200" r="188" fill="none" stroke="#b4693a" stroke-width="2.6" stroke-linecap="round" stroke-dasharray=".1 6.94" opacity=".85"/>
+  <circle cx="200" cy="200" r="181" fill="none" stroke="#c08a4c" stroke-width="1.2" opacity=".82"/>
+  <circle cx="200" cy="200" r="170.5" fill="none" stroke="url(#md-band)" stroke-width="13"/>
+  <circle cx="200" cy="200" r="175" fill="none" stroke="#f8e0ba" stroke-width="1.7" stroke-linecap="round" stroke-dasharray=".1 5.2" opacity=".8"/>
+  <circle cx="200" cy="200" r="166" fill="none" stroke="#f8e0ba" stroke-width="1.7" stroke-linecap="round" stroke-dasharray=".1 5.2" opacity=".8"/>
+  <circle cx="200" cy="200" r="178.5" fill="none" stroke="#c08a4c" stroke-width="1.6" opacity=".95"/>
+  <circle cx="200" cy="200" r="162.5" fill="none" stroke="#c08a4c" stroke-width="1.6" opacity=".95"/>
+  <g>
+    <use href="#md-petal" transform="rotate(0 200 200)"/>
+    <use href="#md-petal" transform="rotate(22.5 200 200)"/>
+    <use href="#md-petal" transform="rotate(45 200 200)"/>
+    <use href="#md-petal" transform="rotate(67.5 200 200)"/>
+    <use href="#md-petal" transform="rotate(90 200 200)"/>
+    <use href="#md-petal" transform="rotate(112.5 200 200)"/>
+    <use href="#md-petal" transform="rotate(135 200 200)"/>
+    <use href="#md-petal" transform="rotate(157.5 200 200)"/>
+    <use href="#md-petal" transform="rotate(180 200 200)"/>
+    <use href="#md-petal" transform="rotate(202.5 200 200)"/>
+    <use href="#md-petal" transform="rotate(225 200 200)"/>
+    <use href="#md-petal" transform="rotate(247.5 200 200)"/>
+    <use href="#md-petal" transform="rotate(270 200 200)"/>
+    <use href="#md-petal" transform="rotate(292.5 200 200)"/>
+    <use href="#md-petal" transform="rotate(315 200 200)"/>
+    <use href="#md-petal" transform="rotate(337.5 200 200)"/>
+  </g>
+  <g>
+    <use href="#md-gem" transform="rotate(11.25 200 200)"/>
+    <use href="#md-gem" transform="rotate(33.75 200 200)"/>
+    <use href="#md-gem" transform="rotate(56.25 200 200)"/>
+    <use href="#md-gem" transform="rotate(78.75 200 200)"/>
+    <use href="#md-gem" transform="rotate(101.25 200 200)"/>
+    <use href="#md-gem" transform="rotate(123.75 200 200)"/>
+    <use href="#md-gem" transform="rotate(146.25 200 200)"/>
+    <use href="#md-gem" transform="rotate(168.75 200 200)"/>
+    <use href="#md-gem" transform="rotate(191.25 200 200)"/>
+    <use href="#md-gem" transform="rotate(213.75 200 200)"/>
+    <use href="#md-gem" transform="rotate(236.25 200 200)"/>
+    <use href="#md-gem" transform="rotate(258.75 200 200)"/>
+    <use href="#md-gem" transform="rotate(281.25 200 200)"/>
+    <use href="#md-gem" transform="rotate(303.75 200 200)"/>
+    <use href="#md-gem" transform="rotate(326.25 200 200)"/>
+    <use href="#md-gem" transform="rotate(348.75 200 200)"/>
+  </g>
+  <circle cx="200" cy="200" r="116" fill="none" stroke="#b4693a" stroke-width="2.1" stroke-linecap="round" stroke-dasharray=".1 5.9" opacity=".82"/>
+  <circle cx="200" cy="200" r="110" fill="none" stroke="#c08a4c" stroke-width="1.6" opacity=".95"/>
+  <circle cx="200" cy="200" r="106.5" fill="none" stroke="#c08a4c" stroke-width="1.2" opacity=".82"/>
+  <circle cx="200" cy="200" r="104" fill="#fbf1df" stroke="#c08a4c" stroke-width="1.6"/>
+  <circle cx="200" cy="200" r="104" fill="url(#md-glow)"/>
+  <path d="M200 108L203.8 115L200 122L196.2 115Z" fill="#c08a4c" opacity=".85"/>
+  <circle cx="188" cy="115" r="1.5" fill="#b4693a" opacity=".8"/>
+  <circle cx="212" cy="115" r="1.5" fill="#b4693a" opacity=".8"/>
+  <path d="M200 278L203.8 285L200 292L196.2 285Z" fill="#c08a4c" opacity=".85"/>
+  <circle cx="188" cy="285" r="1.5" fill="#b4693a" opacity=".8"/>
+  <circle cx="212" cy="285" r="1.5" fill="#b4693a" opacity=".8"/>
+  <g fill="#b4693a" opacity=".85">
+    <rect x="119.9" y="186" width="4.2" height="28" rx="2.1"/>
+    <rect x="113.1" y="178" width="4.2" height="44" rx="2.1"/>
+    <rect x="106.3" y="183" width="4.2" height="34" rx="2.1"/>
+    <rect x="99.5" y="191" width="4.2" height="18" rx="2.1"/>
+    <rect x="276.5" y="186" width="4.2" height="28" rx="2.1"/>
+    <rect x="283.3" y="178" width="4.2" height="44" rx="2.1"/>
+    <rect x="290.1" y="183" width="4.2" height="34" rx="2.1"/>
+    <rect x="296.9" y="191" width="4.2" height="18" rx="2.1"/>
+  </g>
+</svg>

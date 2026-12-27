@@ -1,0 +1,141 @@
+# Alias compose file for container platforms that look for portainer-compose.yaml.
+# Canonical stack file: portainer-stack.yml — keep in sync.
+
+services:
+  snapcast:
+    image: ghcr.io/githubphadnis/muroodio-snapcast:latest
+    container_name: muroodio-snapcast
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - muroodio_spotify_cache:/var/cache/snapcast
+    environment:
+      TZ: ${TZ:-UTC}
+
+  navidrome:
+    image: deluan/navidrome:latest
+    container_name: muroodio-navidrome
+    restart: unless-stopped
+    ports:
+      - "${NAVIDROME_HOST_PORT:-4533}:4533"
+    environment:
+      ND_MUSICFOLDER: /music
+      ND_DATAFOLDER: /data
+      ND_SCANSCHEDULE: ${ND_SCANSCHEDULE:-@every 1h}
+      ND_LOGLEVEL: ${ND_LOGLEVEL:-info}
+    volumes:
+      - ${HOST_MUSIC_PATH}:/music
+      - ${HOST_NAVIDROME_DATA}:/data
+
+  ingest:
+    image: ghcr.io/githubphadnis/muroodio-ingest:latest
+    container_name: muroodio-ingest
+    restart: unless-stopped
+    ports:
+      - "${INGEST_HOST_PORT:-8092}:8090"
+    environment:
+      INGEST_PORT: "8090"
+      INGEST_MUSIC_DIR: ${INGEST_MUSIC_DIR:-/music/youtube}
+      INGEST_JOBS_DIR: ${INGEST_JOBS_DIR:-/data/jobs}
+      INGEST_MAX_JOBS: ${INGEST_MAX_JOBS:-1}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      MUROODIO_PLAN: ${MUROODIO_PLAN:-selfhosted}
+      MUROODIO_USER: ${MUROODIO_USER:-local}
+      RADIO_STATION_NAME: ${RADIO_STATION_NAME:-Radio Station}
+    volumes:
+      - ${HOST_MUSIC_PATH}:/music
+      - ${HOST_INGEST_DATA}:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health/live')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  icecast:
+    image: infiniteproject/icecast:latest
+    container_name: muroodio-icecast
+    restart: unless-stopped
+    ports:
+      - "${ICECAST_HOST_PORT:-8001}:8000"
+    environment:
+      ICECAST_SOURCE_PASSWORD: ${ICECAST_SOURCE_PASSWORD:-change-me-icecast-source}
+      ICECAST_ADMIN_PASSWORD: ${ICECAST_ADMIN_PASSWORD:-change-me-icecast-admin}
+      ICECAST_RELAY_PASSWORD: ${ICECAST_RELAY_PASSWORD:-change-me-icecast-relay}
+      ICECAST_HOSTNAME: ${ICECAST_HOSTNAME:-localhost}
+      ICECAST_MAX_CLIENTS: ${ICECAST_MAX_CLIENTS:-100}
+      ICECAST_MAX_SOURCES: ${ICECAST_MAX_SOURCES:-4}
+
+  radio:
+    image: ghcr.io/githubphadnis/muroodio-radio:latest
+    container_name: muroodio-radio
+    restart: unless-stopped
+    ports:
+      - "${RADIO_HOST_PORT:-8091}:8091"
+    environment:
+      RADIO_PORT: "8091"
+      RADIO_LIBRARY_DIR: ${RADIO_LIBRARY_DIR:-/music}
+      RADIO_LIBRARY_DIRS: ${RADIO_LIBRARY_DIRS:-/media/music,/music}
+      RADIO_SCAN_CACHE_SECONDS: ${RADIO_SCAN_CACHE_SECONDS:-60}
+      RADIO_PUBLIC_STREAM_URL: ${RADIO_PUBLIC_STREAM_URL:-}
+      RADIO_PUBLIC_ICECAST_PORT: ${ICECAST_HOST_PORT:-8001}
+      RADIO_JINGLES_DIR: ${RADIO_JINGLES_DIR:-/music/jingles}
+      RADIO_JINGLES_PLAYLIST: ${RADIO_JINGLES_PLAYLIST:-/music/jingles/playlist.m3u}
+      RADIO_JINGLE_EVERY: ${RADIO_JINGLE_EVERY:-3}
+      RADIO_TRACK_COUNT: ${RADIO_TRACK_COUNT:-24}
+      RADIO_DATA_DIR: /data/radio
+      RADIO_PLAYLIST_PATH: /data/radio/playlist.m3u
+      RADIO_LIQUIDSOAP_SCRIPT: /data/radio/liquidsoap.liq
+      RADIO_LIVE_PORT: "8005"
+      RADIO_LIVE_HOST: ${RADIO_LIVE_HOST:-liquidsoap}
+      RADIO_LIVE_MOUNT: ${RADIO_LIVE_MOUNT:-live}
+      RADIO_LIVE_USER: ${RADIO_LIVE_USER:-source}
+      RADIO_LIVE_PASSWORD: ${RADIO_LIVE_PASSWORD:-change-me-live-password}
+      RADIO_CONTROL_TOKEN: ${RADIO_CONTROL_TOKEN:-}
+      RADIO_ICECAST_HOST: icecast
+      RADIO_ICECAST_PORT: "8000"
+      RADIO_ICECAST_MOUNT: ${RADIO_ICECAST_MOUNT:-/radio}
+      ICECAST_SOURCE_PASSWORD: ${ICECAST_SOURCE_PASSWORD:-change-me-icecast-source}
+      RADIO_STATION_NAME: ${RADIO_STATION_NAME:-Radio Station}
+      RADIO_STATION_DESCRIPTION: ${RADIO_STATION_DESCRIPTION:-Self-hosted internet radio}
+      MUROODIO_PLAN: ${MUROODIO_PLAN:-selfhosted}
+      MUROODIO_USER: ${MUROODIO_USER:-local}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      - ${HOST_MUSIC_PATH}:/music:ro
+      - library_nfs:/media/music:ro
+      - muroodio_radio_config:/data/radio
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8091/health/live')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  liquidsoap:
+    image: savonet/liquidsoap:v2.4.x-latest
+    container_name: muroodio-liquidsoap
+    restart: unless-stopped
+    depends_on:
+      icecast:
+        condition: service_started
+      radio:
+        condition: service_healthy
+    ports:
+      - "${RADIO_LIVE_HOST_PORT:-8005}:8005"
+    command: ["liquidsoap", "/data/radio/liquidsoap.liq"]
+    volumes:
+      - ${HOST_MUSIC_PATH}:/music:ro
+      - library_nfs:/media/music:ro
+      - muroodio_radio_config:/data/radio:ro
+
+volumes:
+  muroodio_spotify_cache:
+  muroodio_radio_config:
+  # Optional read-only library NFS share mounted into radio + liquidsoap.
+  library_nfs:
+    driver: local
+    driver_opts:
+      type: nfs
+      o: "addr=${LIBRARY_NFS_HOST:-nas.local},nfsvers=3,ro,soft,nolock,timeo=100,retrans=3"
+      device: ":${LIBRARY_NFS_PATH:-/volume1/music}"
