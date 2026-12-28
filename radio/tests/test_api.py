@@ -674,7 +674,16 @@ def test_index_omits_removed_extra_cards(client: TestClient) -> None:
     text = res.text
     for removed in ("Jingles / Ads", "Jingle cadence", "Automated stream"):
         assert removed not in text
-    assert "<dt>Tracks</dt>" in text
+    page = _parse_page(text)
+    classes = {cls for attrs in page.tags for cls in attrs[1].get("class", "").split()}
+    assert "kicker" not in classes
+    assert "station-facts" not in classes
+    assert not any(cls.startswith("fact-") for cls in classes)
+    assert "<dt>Tracks</dt>" not in text
+    hero_copy = [attrs for attrs in page.tags_named("div") if "hero-copy" in attrs.get("class", "")]
+    assert len(hero_copy) == 1
+    assert 'id="hero-heading"' in text
+    assert 'class="lede"' in text
 
 
 def test_index_escapes_queue_titles(client: TestClient, env: dict[str, Path]) -> None:

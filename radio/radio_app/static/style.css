@@ -502,7 +502,6 @@ body.is-stream-live .site-header .brand-mark {
   max-width: 780px;
 }
 
-.kicker,
 .eyebrow {
   display: inline-flex;
   align-items: center;
@@ -961,56 +960,6 @@ h1 {
   50% { transform: scaleY(1); }
 }
 
-/* Station facts ------------------------------------------------------------ */
-
-.station-facts { margin: 4px 0 0; }
-
-.fact {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.fact-copy {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 2px;
-  min-width: 0;
-}
-
-.fact-icon {
-  flex: none;
-  align-self: center;
-  color: var(--gold);
-}
-
-.fact dt {
-  order: 1;
-  color: var(--muted);
-  font-size: .84rem;
-  line-height: 1.4;
-}
-
-.fact dd {
-  order: 2;
-  margin: 0;
-  color: var(--accent-strong);
-  font-family: var(--font-display);
-  font-size: 1.08rem;
-  font-weight: 600;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-
-.fact-sep {
-  margin-right: 4px;
-  color: var(--line-strong);
-  font-family: var(--font-body);
-  font-size: .86rem;
-  font-weight: 400;
-}
-
 /* Panels / queue ----------------------------------------------------------- */
 
 .panel {
@@ -1270,7 +1219,6 @@ h1 {
   .pill-title { font-size: .7rem; letter-spacing: .03em; }
   .pill-sub { font-size: .7rem; }
   #station-state { font-size: .7rem; }
-  .fact dd { font-size: 1rem; }
   .waveform { gap: 2px; }
 }
 
